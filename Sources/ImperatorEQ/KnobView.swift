@@ -44,7 +44,6 @@ struct KnobView: View {
     /// (clockwise from 3 o'clock).
     private static let startAngle = 135.0
     private static let sweep = 270.0
-    private static let tickCount = 21
     private static let pointsPerStep: CGFloat = 10
     /// Seven across the 308 pt inside the panel's padding, 44 pt each. The
     /// drawing is laid out for 48 and scaled by `dialSize / 48`.
@@ -126,8 +125,12 @@ struct KnobView: View {
             }
 
             // Ticks round the travel: red between 0 and the value, grey elsewhere.
-            for i in 0..<Self.tickCount {
-                let t = Double(i) / Double(Self.tickCount - 1)
+            // One tick for every position the knob can stop on: 21 for -10...10, 11
+            // for 0...10. The long ones are every fifth, so each of them is a step
+            // too; 21 ticks on a 0...10 knob put two long ticks between steps.
+            let tickCount = Int(range.upperBound - range.lowerBound) + 1
+            for i in 0..<tickCount {
+                let t = Double(i) / Double(tickCount - 1)
                 let major = i % 5 == 0
                 var tick = Path()
                 tick.move(to: point(angle(t), radius - (major ? 6 : 4) * s))

@@ -25,7 +25,9 @@ so macOS cannot vouch for it. It is provided as is, with no warranty, under the 
   up, like an amp's Presence control: brighter and more bite, or softer)
 - Left/right balance, and a Stereo/Mono choice above the presets (mono plays the average of
   both channels on both sides, for one earbud or hard-panned tracks)
-- Named presets you can save, rename, reorder and delete. The active one is named next to PRESETS, even with the list closed. A preset keeps the bands, the
+- Named presets you can save, rename, reorder and delete. Drag one by the grip at its left
+  and the others slide out of the way, as in Imperator MenuBar Folders and DockFolders; the
+  built-in presets stay where they are. The active one is named next to PRESETS, even with the list closed. A preset keeps the bands, the
   knobs, balance and Stereo/Mono. When the sound moves away from the active preset, a red
   **Update** pill appears on its row. With PRESETS closed, three buttons at the bottom of the
   panel take over: **Update preset** saves into it, **New preset** saves the sound as a new

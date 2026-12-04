@@ -5,7 +5,35 @@ struct PresetManagerView: View {
 
     @State private var showSaveSheet = false
     @State private var editingPreset: EQPreset?
-    @State private var draggingPresetId: UUID?
+
+    /// Display order as preset ids. Follows the store, except while a row is
+    /// lifted, when it is the live order the other rows slide into.
+    @State private var order: [UUID] = []
+    @State private var lifted: LiftedRow?
+    /// True while the pointer holds a row. A gesture that is cancelled (the panel
+    /// closes mid-drag) never reaches `onEnded` but does reset this, which is how
+    /// a lifted row is put down again.
+    @GestureState private var isDragging = false
+    /// Height of one row, measured off a rendered one.
+    @State private var rowHeight: CGFloat = 25
+
+    private struct LiftedRow {
+        let id: UUID
+        /// Pointer position in the list's coordinate space.
+        var pointerY: CGFloat
+        /// Pointer minus row centre when lifted, so the row stays where it was
+        /// grabbed instead of jumping to centre on the pointer.
+        let grab: CGFloat
+        let startOrder: [UUID]
+    }
+
+    private static let space = "presetList"
+    private static let rowSpacing: CGFloat = 4
+    /// The same settle imperator-menu-bar-folders and imperator-dock-folder use,
+    /// so all three reorder alike.
+    private static let settle = Animation.spring(response: 0.32, dampingFraction: 0.8)
+
+    private var pitch: CGFloat { rowHeight + Self.rowSpacing }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -24,35 +52,49 @@ struct PresetManagerView: View {
                         }
                     }
 
-                    // Never empty: the built-in presets cannot be deleted.
-                    VStack(spacing: 4) {
-                        ForEach(store.presets) { preset in
-                            PresetRowView(
-                                preset: preset,
-                                isActive: store.activePresetId == preset.id,
-                                isModified: store.activePresetId == preset.id && !preset.isDefault
-                                    && store.differs(from: preset),
-                                onApply: { store.applyPreset(preset) },
-                                onUpdate: { store.updatePreset(preset) },
-                                onDelete: { store.deletePreset(preset) },
-                                onRename: { editingPreset = preset }
-                            )
-                            .onDrag {
-                                draggingPresetId = preset.id
-                                return NSItemProvider(object: preset.id.uuidString as NSString)
+                    // Never empty: the built-in presets cannot be deleted. Positioned
+                    // rows rather than a List or a drop target: the row you drag lifts
+                    // and follows the pointer while the others slide out of its way,
+                    // as in imperator-menu-bar-folders and imperator-dock-folder.
+                    GeometryReader { geo in
+                        ZStack(alignment: .topLeading) {
+                            ForEach(orderedPresets) { preset in
+                                presetRow(preset)
+                                    .frame(width: geo.size.width)
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                        if height > 0 && abs(height - rowHeight) > 0.5 { rowHeight = height }
+                                    }
+                                    .scaleEffect(lifted?.id == preset.id ? 1.03 : 1)
+                                    .shadow(
+                                        color: .black.opacity(lifted?.id == preset.id ? 0.45 : 0),
+                                        radius: lifted?.id == preset.id ? 12 : 0,
+                                        y: lifted?.id == preset.id ? 6 : 0
+                                    )
+                                    .position(x: geo.size.width / 2, y: centerY(of: preset))
+                                    .zIndex(lifted?.id == preset.id ? 1 : 0)
+                                    .animation(Self.settle, value: lifted?.id == preset.id)
                             }
-                            .onDrop(of: [.text], delegate: PresetDropDelegate(
-                                targetId: preset.id,
-                                store: store,
-                                draggingId: $draggingPresetId
-                            ))
                         }
+                        .frame(width: geo.size.width, height: listHeight, alignment: .topLeading)
+                        .coordinateSpace(name: Self.space)
                     }
+                    .frame(height: listHeight)
                 }
                 .padding(.top, 8)
             }
         }
-        .clipped()
+        // Clips the list while a section opens or closes, with room around it for
+        // the shadow and the scale of a row held up in a drag.
+        .clipShape(Rectangle().inset(by: -16))
+        .onAppear { order = store.presets.map(\.id) }
+        .onChange(of: isDragging) { _, dragging in
+            if !dragging { drop() }
+        }
+        .onChange(of: store.presets.map(\.id)) { _, ids in
+            // Saving, deleting and a committed reorder all land here.
+            guard lifted == nil, ids != order else { return }
+            withAnimation(Self.settle) { order = ids }
+        }
         .sheet(isPresented: $showSaveSheet) {
             PresetNameSheet(title: "Save Preset", isTaken: store.presetNameExists) { name in
                 store.savePreset(name: name)
@@ -70,6 +112,136 @@ struct PresetManagerView: View {
             } onCancel: {
                 editingPreset = nil
             }
+        }
+    }
+}
+
+extension PresetManagerView {
+    @ViewBuilder
+    fileprivate func presetRow(_ preset: EQPreset) -> some View {
+        let row = PresetRowView(
+            preset: preset,
+            isActive: store.activePresetId == preset.id,
+            isModified: store.activePresetId == preset.id && !preset.isDefault && store.differs(from: preset),
+            isReorderable: !preset.isDefault,
+            onApply: { store.applyPreset(preset) },
+            onUpdate: { store.updatePreset(preset) },
+            onDelete: { store.deletePreset(preset) },
+            onRename: { editingPreset = preset }
+        )
+        if preset.isDefault {
+            row
+        } else {
+            row
+                // minimumDistance 3, so a click that does not move still reaches
+                // the row's own tap and its buttons.
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 3, coordinateSpace: .named(Self.space))
+                        .updating($isDragging) { _, state, _ in state = true }
+                        .onChanged { value in drag(preset, value) }
+                        .onEnded { _ in drop() }
+                )
+                .accessibilityAction(named: "Move Up") { move(preset, by: -1) }
+                .accessibilityAction(named: "Move Down") { move(preset, by: 1) }
+        }
+    }
+
+    fileprivate var listHeight: CGFloat {
+        max(CGFloat(store.presets.count) * pitch - Self.rowSpacing, 0)
+    }
+
+    fileprivate var orderedPresets: [EQPreset] {
+        let byId = Dictionary(store.presets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<UUID>()
+        var result: [EQPreset] = []
+        for id in order {
+            if let preset = byId[id], seen.insert(id).inserted { result.append(preset) }
+        }
+        for preset in store.presets where seen.insert(preset.id).inserted { result.append(preset) }
+        return result
+    }
+
+    fileprivate func centerY(of preset: EQPreset) -> CGFloat {
+        if let lifted, lifted.id == preset.id {
+            // Follows the pointer, but stays among your own presets: it never
+            // rides over the built-in rows, which it cannot be dropped on.
+            let centre = lifted.pointerY - lifted.grab
+            guard let first = userSlots.first, let last = userSlots.last else { return centre }
+            return min(max(centre, CGFloat(first) * pitch + rowHeight / 2),
+                       CGFloat(last) * pitch + rowHeight / 2)
+        }
+        let index = order.firstIndex(of: preset.id) ?? order.count
+        return CGFloat(index) * pitch + rowHeight / 2
+    }
+
+    /// The slots in `order` that hold your own presets. The built-in rows keep
+    /// theirs, so a drag moves only among these, whatever sits between them.
+    private var userSlots: [Int] {
+        order.indices.filter { index in store.presets.first { $0.id == order[index] }?.isDefault == false }
+    }
+
+    /// `order` with `id` moved to the `k`th of your own slots, the others shifting along
+    /// in theirs.
+    private func order(placing id: UUID, atUserIndex k: Int) -> [UUID] {
+        let slots = userSlots
+        var own = slots.map { order[$0] }
+        guard let from = own.firstIndex(of: id) else { return order }
+        own.remove(at: from)
+        own.insert(id, at: min(max(k, 0), own.count))
+        var result = order
+        for (slot, owned) in zip(slots, own) { result[slot] = owned }
+        return result
+    }
+
+    fileprivate func drag(_ preset: EQPreset, _ value: DragGesture.Value) {
+        if lifted == nil {
+            lifted = LiftedRow(
+                id: preset.id,
+                pointerY: value.startLocation.y,
+                grab: value.startLocation.y - centerY(of: preset),
+                startOrder: order
+            )
+            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        }
+        guard var current = lifted, current.id == preset.id else { return }
+        current.pointerY = value.location.y
+        lifted = current
+
+        // The slot of your own whose centre is nearest the row being dragged.
+        let rowCenter = current.pointerY - current.grab
+        let slots = userSlots
+        guard let nearest = slots.indices.min(by: {
+            abs(CGFloat(slots[$0]) * pitch + rowHeight / 2 - rowCenter)
+                < abs(CGFloat(slots[$1]) * pitch + rowHeight / 2 - rowCenter)
+        }) else { return }
+        let next = order(placing: preset.id, atUserIndex: nearest)
+        if next != order {
+            withAnimation(Self.settle) { order = next }
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
+    }
+
+    /// Ends a drag, however it ended: released, or cancelled because the panel
+    /// closed. The order is saved, or the list is put back as the store has it.
+    fileprivate func drop() {
+        guard let current = lifted else { return }
+        withAnimation(Self.settle) { lifted = nil }
+        if order != current.startOrder { commitOrder() }
+    }
+
+    /// The keyboard and VoiceOver path: a row only a pointer can move is half a control.
+    fileprivate func move(_ preset: EQPreset, by step: Int) {
+        guard let k = userSlots.firstIndex(where: { order[$0] == preset.id }) else { return }
+        let next = order(placing: preset.id, atUserIndex: k + step)
+        guard next != order else { return }
+        withAnimation(Self.settle) { order = next }
+        commitOrder()
+    }
+
+    private func commitOrder() {
+        let own = order.filter { id in store.presets.first { $0.id == id }?.isDefault == false }
+        if !store.reorderUserPresets(to: own) {
+            withAnimation(Self.settle) { order = store.presets.map(\.id) }
         }
     }
 }
@@ -133,50 +305,15 @@ struct PresetNameSheet: View {
     }
 }
 
-struct PresetDropDelegate: DropDelegate {
-    let targetId: UUID
-    let store: EQStore
-    @Binding var draggingId: UUID?
-
-    /// A built-in row is no place to drop on: refused here, so the pointer shows it,
-    /// rather than accepted and then ignored.
-    private var targetIsBuiltIn: Bool {
-        store.presets.first { $0.id == targetId }?.isDefault ?? true
-    }
-
-    func validateDrop(info: DropInfo) -> Bool {
-        draggingId != nil && !targetIsBuiltIn && info.hasItemsConforming(to: [.text])
-    }
-
-    /// Moves only when the dropped text is the id of the row being dragged. A drag
-    /// that ended elsewhere leaves `draggingId` set, and text dragged in from
-    /// another app must not then move that row.
-    func performDrop(info: DropInfo) -> Bool {
-        guard !targetIsBuiltIn, let fromId = draggingId, let provider = info.itemProviders(for: [.text]).first else { return false }
-        let store = store
-        let target = targetId
-        _ = provider.loadObject(ofClass: NSString.self) { object, _ in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    if (object as? String) == fromId.uuidString { store.movePreset(fromId: fromId, toId: target) }
-                }
-            }
-        }
-        draggingId = nil
-        return true
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
-    }
-}
-
 struct PresetRowView: View {
     let preset: EQPreset
     let isActive: Bool
     /// The active preset no longer matches the sound. The Update pill is the only
     /// way to save into a preset, so it can only ever write the active one.
     var isModified = false
+    /// Your own presets can be dragged, and show a grip for it; the built-in ones
+    /// keep an empty slot of the same width, so the names line up.
+    var isReorderable = false
     let onApply: () -> Void
     let onUpdate: () -> Void
     let onDelete: () -> Void
@@ -188,6 +325,13 @@ struct PresetRowView: View {
     var body: some View {
         HStack {
             HStack(spacing: 6) {
+                if isReorderable {
+                    DragGrip()
+                        .foregroundStyle(.tertiary)
+                        .help("Drag to reorder")
+                } else {
+                    Color.clear.frame(width: DragGrip.width, height: 1)
+                }
                 ActiveDot(isActive: isActive)
                 Text(preset.name)
                     .font(.system(size: 10, weight: isActive ? .medium : .regular))
@@ -196,35 +340,53 @@ struct PresetRowView: View {
 
             Spacer()
 
-            if isModified {
-                // A red pill, the same fill as Update preset in the panel's update bar.
-                Button(action: onUpdate) {
-                    Text("Update")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(AppColors.brand))
-                        .contentShape(Capsule())
+            // Pill, pencil and trash share one trailing group whose spacing collapses
+            // with the buttons, so at rest the last thing in the row sits on the
+            // margin and, once they have slid in, it is still the last thing, on
+            // the same margin. Spacing left at a constant would hold open the gap
+            // where the hidden buttons are. The same slide as the eye and trash in
+            // imperator-menu-bar-folders and imperator-dock-folder.
+            let showsTools = isHovered && !preset.isDefault
+            HStack(spacing: showsTools ? 8 : 0) {
+                if isModified {
+                    // A red pill, the same fill as Update preset in the panel's update bar.
+                    Button(action: onUpdate) {
+                        Text("Update")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(AppColors.brand))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Save the current sound into this preset")
                 }
-                .buttonStyle(.plain)
-                .help("Save the current sound into this preset")
-            }
 
-            if isHovered && !preset.isDefault {
-                HStack(spacing: 8) {
+                HStack(spacing: showsTools ? 8 : 0) {
                     HoverButton(action: onRename) {
                         Image(systemName: "pencil")
                             .font(.system(size: 10))
                     }
+                    .frame(width: showsTools ? nil : 0)
+                    .opacity(showsTools ? 1 : 0)
+                    .clipped()
+                    .allowsHitTesting(showsTools)
+                    .accessibilityHidden(!showsTools)
 
                     HoverButton(action: { showConfirmDelete = true }) {
                         Image(systemName: "trash")
                             .font(.system(size: 10))
                             .foregroundStyle(.red.opacity(0.7))
                     }
+                    .frame(width: showsTools ? nil : 0)
+                    .opacity(showsTools ? 1 : 0)
+                    .clipped()
+                    .allowsHitTesting(showsTools)
+                    .accessibilityHidden(!showsTools)
                 }
             }
+            .animation(.easeInOut(duration: 0.15), value: showsTools)
         }
         .listRow(isHovered: $isHovered, onTap: onApply)
         .alert("Delete preset?", isPresented: $showConfirmDelete) {

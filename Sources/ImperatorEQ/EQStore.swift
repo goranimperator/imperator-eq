@@ -201,16 +201,20 @@ final class EQStore: ObservableObject {
         persistPresets()
     }
 
-    func movePreset(fromId: UUID, toId: UUID) {
-        guard fromId != toId,
-              let fromIndex = presets.firstIndex(where: { $0.id == fromId }),
-              let toIndex = presets.firstIndex(where: { $0.id == toId }),
-              !presets[fromIndex].isDefault, !presets[toIndex].isDefault else { return }
-        // Inserted at the target's old index: after it when moving down, since
-        // the removal shifted it up one, and before it when moving up.
-        let preset = presets.remove(at: fromIndex)
-        presets.insert(preset, at: toIndex)
+    /// Puts your own presets in the order of `ids`, which must name each of them
+    /// once. They are dealt into the slots your own presets already hold, so the
+    /// built-in ones stay exactly where they are, whatever sits between them.
+    /// False, and nothing changes, when `ids` is not your own presets.
+    @discardableResult
+    func reorderUserPresets(to ids: [UUID]) -> Bool {
+        let own = presets.filter { !$0.isDefault }
+        let byId = Dictionary(own.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let ordered = ids.compactMap { byId[$0] }
+        guard ordered.count == own.count, ids.count == own.count, Set(ids).count == ids.count else { return false }
+        var next = ordered.makeIterator()
+        presets = presets.map { $0.isDefault ? $0 : (next.next() ?? $0) }
         persistPresets()
+        return true
     }
 
     var activePreset: EQPreset? {
