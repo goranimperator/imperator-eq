@@ -14,6 +14,8 @@ versions are expected to work but have not been verified.
 Install at your own risk. The app is not notarized and carries no Apple Developer signature,
 so macOS cannot vouch for it. It is provided as is, with no warranty, under the MIT license.
 
+<p align="center"><img src="docs/screenshot.png" width="340" alt="The Imperator EQ panel: ACTIVATE, ten EQ bands, seven CONTROLS knobs, balance, Stereo and Mono, and the preset list"></p>
+
 ## What it does
 
 - 10 EQ bands from 32 Hz to 16 kHz, plus or minus 12 dB each
@@ -265,6 +267,7 @@ Check the zip people download rather than the bundle in the repo: unzip it and r
 | `Sources/ImperatorEQ/PresetManagerView.swift` | Preset list and editing |
 | `Sources/ImperatorEQ/AboutPanel.swift` | About panel |
 | `Sources/ImperatorEQ/AboutCheck.swift` | Brandbook gate for the About panel |
+| `docs/screenshot.png` | The panel, for this README |
 | `Sources/ImperatorEQ/Theme.swift` | `AppColors`, the Imperator palette |
 | `Sources/ImperatorEQ/LucideIcons.swift` | The three Lucide icons, as their SVG source |
 | `Sources/ImperatorEQ/UpdateChecker.swift` | The daily check for a newer release on GitHub |
