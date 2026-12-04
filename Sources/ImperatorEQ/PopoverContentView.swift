@@ -339,7 +339,14 @@ struct UpdateCheckRow: View {
 }
 
 struct LaunchAtLoginToggle: View {
-    @State private var isEnabled = SMAppService.mainApp.status == .enabled
+    @State private var isEnabled = LaunchAtLoginToggle.isRegistered
+
+    /// On, or on and waiting for the user to approve it in Login Items: either way
+    /// the app is registered, and turning the switch off has to unregister it.
+    private static var isRegistered: Bool {
+        let status = SMAppService.mainApp.status
+        return status == .enabled || status == .requiresApproval
+    }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -349,6 +356,8 @@ struct LaunchAtLoginToggle: View {
             Toggle("", isOn: $isEnabled)
                 .brandSwitch()
                 .onChange(of: isEnabled) { _, newValue in
+                    // A change made here, not one read back from the system below.
+                    guard newValue != Self.isRegistered else { return }
                     do {
                         if newValue {
                             try SMAppService.mainApp.register()
@@ -356,11 +365,20 @@ struct LaunchAtLoginToggle: View {
                             try SMAppService.mainApp.unregister()
                         }
                     } catch {
-                        isEnabled = SMAppService.mainApp.status == .enabled
+                        isEnabled = Self.isRegistered
                     }
                 }
         }
         .hoverDimmed()
+        // Login Items can change in System Settings while the app runs, and the
+        // panel is built once: read the state again each time it comes up.
+        .onAppear(perform: refresh)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in refresh() }
+    }
+
+    private func refresh() {
+        let current = Self.isRegistered
+        if isEnabled != current { isEnabled = current }
     }
 }
 

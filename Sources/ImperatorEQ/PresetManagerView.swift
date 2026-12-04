@@ -91,8 +91,12 @@ struct PresetNameSheet: View {
         _name = State(initialValue: name)
     }
 
+    /// What would be saved: no spaces at either end, so a blank name is empty and
+    /// "Rock " is the same preset as "Rock".
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private var nameIsDuplicate: Bool {
-        !name.isEmpty && isTaken(name)
+        !trimmed.isEmpty && isTaken(trimmed)
     }
 
     var body: some View {
@@ -118,11 +122,11 @@ struct PresetNameSheet: View {
                     .keyboardShortcut(.cancelAction)
 
                 Button("Save") {
-                    guard !name.isEmpty, !nameIsDuplicate else { return }
-                    onSave(name)
+                    guard !trimmed.isEmpty, !nameIsDuplicate else { return }
+                    onSave(trimmed)
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(name.isEmpty || nameIsDuplicate)
+                .disabled(trimmed.isEmpty || nameIsDuplicate)
             }
         }
         .padding(20)
@@ -134,9 +138,30 @@ struct PresetDropDelegate: DropDelegate {
     let store: EQStore
     @Binding var draggingId: UUID?
 
+    /// A built-in row is no place to drop on: refused here, so the pointer shows it,
+    /// rather than accepted and then ignored.
+    private var targetIsBuiltIn: Bool {
+        store.presets.first { $0.id == targetId }?.isDefault ?? true
+    }
+
+    func validateDrop(info: DropInfo) -> Bool {
+        draggingId != nil && !targetIsBuiltIn && info.hasItemsConforming(to: [.text])
+    }
+
+    /// Moves only when the dropped text is the id of the row being dragged. A drag
+    /// that ended elsewhere leaves `draggingId` set, and text dragged in from
+    /// another app must not then move that row.
     func performDrop(info: DropInfo) -> Bool {
-        guard let fromId = draggingId else { return false }
-        store.movePreset(fromId: fromId, toId: targetId)
+        guard !targetIsBuiltIn, let fromId = draggingId, let provider = info.itemProviders(for: [.text]).first else { return false }
+        let store = store
+        let target = targetId
+        _ = provider.loadObject(ofClass: NSString.self) { object, _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    if (object as? String) == fromId.uuidString { store.movePreset(fromId: fromId, toId: target) }
+                }
+            }
+        }
         draggingId = nil
         return true
     }

@@ -9,7 +9,8 @@ import Foundation
 ///   exactly as a pipeline configures it, each knob at -10, 0 and +10, gain read at
 ///   60 Hz, 1 kHz and 10 kHz, and for Presence also 4 kHz. At +-10 a knob moves its
 ///   own frequency by 9 to 13 dB in the right direction and the others by under 3
-///   dB; at 0 nothing moves more than 0.1 dB.
+///   dB; at 0 nothing moves more than 0.1 dB. Presence is a high shelf at 2.5 kHz:
+///   8 to 13 dB at 4 kHz, 9 to 13 dB at 10 kHz, under 1 dB at 60 Hz and 1 kHz.
 /// - Warmth: a 1 kHz sine through `Warmth.process` at 0, 5 and 10. At 0 the
 ///   signal is untouched; at 10 a -6 dBFS tone gets 2 to 10 % harmonic distortion
 ///   while its level moves under 0.5 dB, and a -20 dBFS tone stays under 2 %.
@@ -28,8 +29,9 @@ enum ToneCheck {
     private static let probes: [(name: String, frequency: Double)] = [
         ("60 Hz", 60), ("1 kHz", 1000), ("4 kHz", 4000), ("10 kHz", 10_000),
     ]
-    /// Each knob and the probe it owns. Presence sits at 4 kHz, where Mid's wide
-    /// peak and Treble's shelf also reach, so only Presence is read there.
+    /// Each knob and the probe it owns. Presence is a shelf from 2.5 kHz up, so it
+    /// owns 4 and 10 kHz both; Mid's wide peak and Treble's shelf also reach 4 kHz,
+    /// so that probe is read for Presence only.
     private static let knobs: [(name: String, probe: Int)] = [("Bass", 0), ("Mid", 1), ("Treble", 3), ("Presence", 2)]
 
     static func run() -> Int32 {
@@ -49,6 +51,11 @@ enum ToneCheck {
                     let ok: Bool
                     if step == 0 {
                         ok = abs(gain) < 0.1
+                    } else if name == "Presence" {
+                        // 4 kHz is the shelf's slope (8 to 13 dB), 10 kHz its top; below
+                        // 1 kHz it leaves the sound alone.
+                        let range: ClosedRange<Float>? = probe == 2 ? 8...13 : probe == 3 ? 9...13 : nil
+                        ok = range.map { $0.contains(Float(abs(gain))) && (gain > 0) == (step > 0) } ?? (abs(gain) < 1)
                     } else if probe == owned {
                         ok = (9...13).contains(abs(gain)) && (gain > 0) == (step > 0)
                     } else {

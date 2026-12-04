@@ -205,7 +205,7 @@ final class EQStore: ObservableObject {
         guard fromId != toId,
               let fromIndex = presets.firstIndex(where: { $0.id == fromId }),
               let toIndex = presets.firstIndex(where: { $0.id == toId }),
-              !presets[fromIndex].isDefault else { return }
+              !presets[fromIndex].isDefault, !presets[toIndex].isDefault else { return }
         // Inserted at the target's old index: after it when moving down, since
         // the removal shifted it up one, and before it when moving up.
         let preset = presets.remove(at: fromIndex)

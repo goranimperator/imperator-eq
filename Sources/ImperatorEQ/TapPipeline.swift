@@ -10,15 +10,18 @@ struct EQSettings: Sendable, Equatable {
     /// The CONTROLS section's Bass, Mid, Treble and Presence, run as four more
     /// bands of the same `AUNBandEQ` after the ten above, so they need no unit,
     /// add no latency and no real-time code: a low shelf, a wide peak, a high
-    /// shelf (the shape of a hi-fi tone control) and a one-octave peak at 4 kHz
-    /// for clarity. A shelf's frequency is its half-gain point, so 120 Hz puts
+    /// shelf (the shape of a hi-fi tone control) and a second, lower high shelf
+    /// for Presence: an amp's Presence control cuts the power stage's negative
+    /// feedback at high frequencies, a broad lift of the upper mids and treble
+    /// that starts below where Treble does. A shelf's frequency is its half-gain
+    /// point, so 120 Hz puts
     /// nearly the full boost on 60 Hz and 5 kHz on 10 kHz. Treble's corner is
     /// pulled below Nyquist on low-rate outputs.
     static let toneBands: [(type: Int, frequency: Float, bandwidth: Float)] = [
         (kAUNBandEQFilterType_LowShelf, 120, 1),
         (kAUNBandEQFilterType_Parametric, 1000, 2),
         (kAUNBandEQFilterType_HighShelf, 5000, 1),
-        (kAUNBandEQFilterType_Parametric, 4000, 1),
+        (kAUNBandEQFilterType_HighShelf, 2500, 1),
     ]
     /// A knob step in dB: the knobs run -10...10, so the range matches the bands' 12 dB.
     static let toneDecibelsPerStep: Float = 1.2
@@ -541,10 +544,14 @@ final class TapPipeline {
         context.params.pointee.mono = settings.mono
     }
 
-    /// The ten band gains, then Bass, Mid and Treble after them.
+    /// The ten band gains, then Bass, Mid, Treble and Presence after them. The ten
+    /// are padded with zeros first, so a short saved list cannot slide the tone
+    /// gains onto the wrong bands.
     static func applyGains(_ settings: EQSettings, to unit: AudioUnit) {
-        let gains = Array(settings.gains.prefix(EQSettings.bandCount))
-            + Array(settings.tone.prefix(EQSettings.toneBands.count))
+        let bands = Array(settings.gains.prefix(EQSettings.bandCount))
+        let tone = Array(settings.tone.prefix(EQSettings.toneBands.count))
+        let gains = bands + Array(repeating: 0, count: EQSettings.bandCount - bands.count)
+            + tone + Array(repeating: 0, count: EQSettings.toneBands.count - tone.count)
         for (i, gain) in gains.enumerated() {
             AudioUnitSetParameter(unit, AudioUnitParameterID(kAUNBandEQParam_Gain) + AudioUnitParameterID(i),
                                   kAudioUnitScope_Global, 0, gain, 0)

@@ -36,11 +36,10 @@ final class UpdateChecker: NSObject {
 
     private(set) var status: Status = .idle
 
-    /// The newer release, if there is one. Drives the row above the footer.
-    var available: Release? {
-        if case .available(let release) = status { return release }
-        return nil
-    }
+    /// The newer release, if there is one. Drives the row above the footer. Kept
+    /// apart from `status`: a re-check, or one that fails, must not take away a
+    /// row for a release that is still out.
+    private(set) var available: Release?
 
     // The three lines to change per app. `repoSlug` is the name GitHub uses,
     // which can differ from the local directory (finder-terminal vs
@@ -109,10 +108,12 @@ final class UpdateChecker: NSObject {
 
             let version = latest.tagName.hasPrefix("v") ? String(latest.tagName.dropFirst()) : latest.tagName
             guard Self.isNewer(version, than: Self.currentVersion) else {
+                available = nil
                 status = .upToDate
                 return
             }
             let release = Release(version: version, page: latest.htmlURL)
+            available = release
             status = .available(release)
             await notifyOnce(release)
         } catch {

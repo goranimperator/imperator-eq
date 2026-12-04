@@ -52,7 +52,8 @@ cp "Resources/AppIcon.icns" "${APP_BUNDLE}/Contents/Resources/"
 cp "Resources/ThirdPartyNotices.txt" "${APP_BUNDLE}/Contents/Resources/"
 
 echo "Signing app bundle as '${SIGN_IDENTITY}'..."
-if ! security find-identity -v -p codesigning | grep -q "${SIGN_IDENTITY}"; then
+# "-" is ad-hoc and needs no certificate; a real name is matched literally, not as a pattern.
+if [ "${SIGN_IDENTITY}" != "-" ] && ! security find-identity -v -p codesigning | grep -qF -e "${SIGN_IDENTITY}"; then
     echo "error: codesigning identity '${SIGN_IDENTITY}' not found in the keychain." >&2
     echo "Set IMPERATOR_SIGN_IDENTITY to an identity you have, or '-' for ad-hoc." >&2
     echo "Ad-hoc drops the System Audio Recording grant on every update." >&2

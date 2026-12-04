@@ -80,7 +80,9 @@ final class AudioEngine: ObservableObject {
     func setup(store: EQStore) {
         self.store = store
         controller.onOutcome = { [weak self] outcome in
-            Task { @MainActor in self?.handle(outcome) }
+            // Not a Task per outcome: separate Tasks may run out of order, and a
+            // stale .failed after .running would show the notice over a working EQ.
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.handle(outcome) } }
         }
         CoreAudioDevices.allowIdleSleepDuringIO()
         installSystemListeners()
@@ -339,6 +341,8 @@ final class EngineController: @unchecked Sendable {
     private var deviceListener: PropertyListener?
     private var lastCallbacks: UInt64 = 0
     private var stalledTicks = 0
+    /// Consecutive health ticks with IO moving.
+    private var movingTicks = 0
     private var healthTicks = 0
     private var retry: DispatchWorkItem?
     private var failedAttempts = 0
@@ -490,6 +494,7 @@ final class EngineController: @unchecked Sendable {
     private func watch(_ pipeline: TapPipeline) {
         lastCallbacks = 0
         stalledTicks = 0
+        movingTicks = 0
         healthTicks = 0
 
         // The IOProc runs whenever the device runs, silence included, so a
@@ -532,10 +537,15 @@ final class EngineController: @unchecked Sendable {
         let stats = pipeline.stats
         if stats.callbacks != lastCallbacks {
             stalledTicks = 0
-            // IO is moving, so the next failure starts a fresh round of retries.
-            failedAttempts = 0
+            movingTicks += 1
+            // IO that has run for 10 s is healthy, so the next failure starts a
+            // fresh round of retries. One cycle before a stall does not count: a
+            // device that starts and hangs would otherwise be rebuilt every few
+            // seconds for good, instead of reaching the cap.
+            if movingTicks >= 5 { failedAttempts = 0 }
         } else {
             stalledTicks += 1
+            movingTicks = 0
         }
         lastCallbacks = stats.callbacks
         if stalledTicks >= 2 {

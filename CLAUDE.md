@@ -65,7 +65,7 @@ Measured with `--engine-check` on the built-in speakers: flat EQ is exactly unit
 - **SystemAudioAccess.swift**: Permission status and request through the TCC lookup
 - **CoreAudioDevices.swift**: AudioObject property helpers: `value(_:_:as:)` and `set` for fixed-size properties, strings, streams, the default output, and `PropertyListener`. CFString properties come back at +1 and are taken retained
 - **EngineCheck.swift**: `--engine-check`
-- **ToneCheck.swift**: `--tone-check`, offline proof that the CONTROLS knobs change the sound: Bass, Mid, Treble and Presence moved through the configured `AUNBandEQ` (60 Hz, 1 kHz, 10 kHz, and 4 kHz for Presence), Warmth's level and distortion, Gain's factor. Limiter's level and ceiling. Prints `TONE_CHECK_OK`
+- **ToneCheck.swift**: `--tone-check`, offline proof that the CONTROLS knobs change the sound: Bass, Mid, Treble and Presence moved through the configured `AUNBandEQ` (60 Hz, 1 kHz, 10 kHz, and 4 kHz as well for Presence, which is a shelf from 2.5 kHz), Warmth's level and distortion, Gain's factor. Limiter's level and ceiling. Prints `TONE_CHECK_OK`
 - **KnobView.swift**: The CONTROLS knobs. Vertical drag (10 pt a step, Shift 4x finer), Option-click or double-click resets to 0, bipolar ranges draw from 12 o'clock. The dot is `.secondary`, the slider thumbs' grey, because brand red alone is too dim on the panel
 - **EQStore.swift**: `@MainActor ObservableObject` with all UI state (`bands`, `balance`, `controls`, `isEnabled`, `presets`). Persists to `state.json`/`presets.json` in Application Support. Auto-saves via Combine debounce (1s)
 - **AppDelegate.swift**: Status bar item, the `MenuBarPanel` (340pt wide), Combine bindings from EQStore → AudioEngine. It owns no click or key monitors: the panel does
@@ -81,7 +81,10 @@ Measured with `--engine-check` on the built-in speakers: flat EQ is exactly unit
 
 Bass, Mid, Treble and Presence are bands 10 to 13 of the same `AUNBandEQ`: a low shelf at 120 Hz, a
 2-octave peak at 1 kHz, a high shelf at 5 kHz (a shelf's frequency is its half-gain point) and a
-1-octave peak at 4 kHz, 1.2 dB per knob step. The knob row is Gain, Bass, Mid, Treble, Warmth,
+second, lower high shelf at 2.5 kHz for Presence, 1.2 dB per knob step. Presence is modelled on an
+amp's Presence control, which cuts the power stage's negative feedback at high frequencies: a broad
+lift of the upper mids and treble (about 10 dB at 4 kHz, 12 at 10 kHz, under 0.4 dB at 1 kHz), so it
+stacks with Treble above 5 kHz and differs from it below. The knob row is Gain, Bass, Mid, Treble, Warmth,
 Limiter, Presence, seven at 42 pt (`KnobView` is drawn for 48 and scaled); `EQSettings.tone` is
 in band order, so Presence is its fourth entry. Warmth is `Warmth.process` in the render: `x + w (0.2 x^2 - 0.1 x^3)` plus
 a 3.5 Hz DC blocker (its coefficient set from the output's rate), so the level stays put and harmonics stop at 3x. Gain is the render's output factor

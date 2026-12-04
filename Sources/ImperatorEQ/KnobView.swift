@@ -6,7 +6,7 @@ import SwiftUI
 /// finer, Option-click and double-click return it to 0.
 ///
 /// The value moves in whole steps over `range`. A range that spans 0 (Bass, Mid,
-/// Treble, Gain: -10...10) is bipolar: 0 sits at 12 o'clock and the red arc and
+/// Treble, Presence, Gain: -10...10) is bipolar: 0 sits at 12 o'clock and the red arc and
 /// the lit ticks grow from there towards the value. A range that starts at 0
 /// (Warmth: 0...10) grows from the bottom left, like the reference. The dot on
 /// the face is the same grey as the slider thumbs (`.secondary`): brand red

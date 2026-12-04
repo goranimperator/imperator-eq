@@ -21,8 +21,8 @@ so macOS cannot vouch for it. It is provided as is, with no warranty, under the 
   and Treble (each -10 to +10, about 12 dB either way), Warmth (0 to 10, a little harmonic
   saturation that makes thin audio sound fuller without making it louder), Limiter (0 to
   10, louder and denser with no peak ever above -0.2 dBFS, which also stops stacked boosts
-  from clipping) and Presence (-10 to +10, a one-octave peak at 4 kHz that brings voices and
-  instruments forward or pushes them back)
+  from clipping) and Presence (-10 to +10, a broad lift of the upper mids and treble from about 2.5 kHz
+  up, like an amp's Presence control: brighter and more bite, or softer)
 - Left/right balance, and a Stereo/Mono choice above the presets (mono plays the average of
   both channels on both sides, for one earbud or hard-panned tracks)
 - Named presets you can save, rename, reorder and delete. The active one is named next to PRESETS, even with the list closed. A preset keeps the bands, the
@@ -271,6 +271,9 @@ Check the zip people download rather than the bundle in the repo: unzip it and r
 
 Nothing lowers the level before the EQ. With the Limiter knob at 0, bands, knobs and Gain
 boosted together can clip; turn Limiter up, or Gain down, if loud passages crackle.
+
+Treble and Presence add up above 5 kHz: with both at +10 the top is lifted by about 24 dB, so
+turn Limiter up, or Gain down, if bright passages crackle.
 
 The EQ runs on the first two channels. On an output with more, the rest pass through at the
 same level without EQ.
