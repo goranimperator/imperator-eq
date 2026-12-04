@@ -52,7 +52,7 @@ Imperator EQ is a macOS menu bar app (LSUIElement, no Dock icon) that applies a 
 apps -> CATapDescription(excludingProcesses: [this app], deviceUID: default output, stream: 0)
         private, mutedWhenTapped
      -> private aggregate device (main sub-device = that output, tap drift-compensated)
-     -> IOProc: deinterleave -> AUNBandEQ (10 bands, +/-12 dB, 1 octave, + bass/mid/treble) -> warmth -> mono -> gain, balance -> limiter
+     -> IOProc: deinterleave -> AUNBandEQ (10 bands, +/-12 dB, 1 octave, + bass/mid/treble/presence) -> warmth -> mono -> gain, balance -> limiter
      -> aggregate output stream 0 = the same device stream
 ```
 
@@ -65,7 +65,7 @@ Measured with `--engine-check` on the built-in speakers: flat EQ is exactly unit
 - **SystemAudioAccess.swift**: Permission status and request through the TCC lookup
 - **CoreAudioDevices.swift**: AudioObject property helpers: `value(_:_:as:)` and `set` for fixed-size properties, strings, streams, the default output, and `PropertyListener`. CFString properties come back at +1 and are taken retained
 - **EngineCheck.swift**: `--engine-check`
-- **ToneCheck.swift**: `--tone-check`, offline proof that the CONTROLS knobs change the sound: Bass, Mid and Treble moved through the configured `AUNBandEQ` (60 Hz, 1 kHz, 10 kHz), Warmth's level and distortion, Gain's factor. Limiter's level and ceiling. Prints `TONE_CHECK_OK`
+- **ToneCheck.swift**: `--tone-check`, offline proof that the CONTROLS knobs change the sound: Bass, Mid, Treble and Presence moved through the configured `AUNBandEQ` (60 Hz, 1 kHz, 10 kHz, and 4 kHz for Presence), Warmth's level and distortion, Gain's factor. Limiter's level and ceiling. Prints `TONE_CHECK_OK`
 - **KnobView.swift**: The CONTROLS knobs. Vertical drag (10 pt a step, Shift 4x finer), Option-click or double-click resets to 0, bipolar ranges draw from 12 o'clock. The dot is `.secondary`, the slider thumbs' grey, because brand red alone is too dim on the panel
 - **EQStore.swift**: `@MainActor ObservableObject` with all UI state (`bands`, `balance`, `controls`, `isEnabled`, `presets`). Persists to `state.json`/`presets.json` in Application Support. Auto-saves via Combine debounce (1s)
 - **AppDelegate.swift**: Status bar item, the `MenuBarPanel` (340pt wide), Combine bindings from EQStore → AudioEngine. It owns no click or key monitors: the panel does
@@ -79,9 +79,11 @@ Measured with `--engine-check` on the built-in speakers: flat EQ is exactly unit
 
 ### CONTROLS knobs
 
-Bass, Mid and Treble are bands 10 to 12 of the same `AUNBandEQ`: a low shelf at 120 Hz, a
-2-octave peak at 1 kHz and a high shelf at 5 kHz (a shelf's frequency is its half-gain point),
-1.2 dB per knob step. Warmth is `Warmth.process` in the render: `x + w (0.2 x^2 - 0.1 x^3)` plus
+Bass, Mid, Treble and Presence are bands 10 to 13 of the same `AUNBandEQ`: a low shelf at 120 Hz, a
+2-octave peak at 1 kHz, a high shelf at 5 kHz (a shelf's frequency is its half-gain point) and a
+1-octave peak at 4 kHz, 1.2 dB per knob step. The knob row is Gain, Bass, Mid, Treble, Warmth,
+Limiter, Presence, seven at 42 pt (`KnobView` is drawn for 48 and scaled); `EQSettings.tone` is
+in band order, so Presence is its fourth entry. Warmth is `Warmth.process` in the render: `x + w (0.2 x^2 - 0.1 x^3)` plus
 a 3.5 Hz DC blocker (its coefficient set from the output's rate), so the level stays put and harmonics stop at 3x. Gain is the render's output factor
 (Volume Boost was removed in its favour; a saved boost, in the state and in each preset, is moved into Gain once on load, and both files still write `volume: 1` so that 1.1.1 can read them after a downgrade). Limiter is `Limiter.process`, the last stage in the render (after Gain and
 balance, in both the EQ path and the pass-through path): zero-latency peak limiter, linked

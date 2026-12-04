@@ -13,7 +13,7 @@ struct EQBand: Identifiable, Codable, Equatable {
     }
 }
 
-/// The CONTROLS knobs, in knob steps: Bass, Mid, Treble and Gain run -10...10
+/// The CONTROLS knobs, in knob steps: Bass, Mid, Treble, Presence and Gain run -10...10
 /// with 0 flat, Warmth and Limiter 0...10 with 0 off.
 struct ControlValues: Codable, Equatable {
     var bass: Float = 0
@@ -22,6 +22,7 @@ struct ControlValues: Codable, Equatable {
     var warmth: Float = 0
     var limiter: Float = 0
     var gain: Float = 0
+    var presence: Float = 0
 
     init() {}
 
@@ -35,6 +36,7 @@ struct ControlValues: Codable, Equatable {
         warmth = try c.decodeIfPresent(Float.self, forKey: .warmth) ?? 0
         limiter = try c.decodeIfPresent(Float.self, forKey: .limiter) ?? 0
         gain = try c.decodeIfPresent(Float.self, forKey: .gain) ?? 0
+        presence = try c.decodeIfPresent(Float.self, forKey: .presence) ?? 0
     }
 
     /// The removed Volume Boost (a factor, 0...2) as Gain knob steps, so a

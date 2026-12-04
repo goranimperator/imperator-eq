@@ -46,8 +46,9 @@ struct KnobView: View {
     private static let sweep = 270.0
     private static let tickCount = 21
     private static let pointsPerStep: CGFloat = 10
-    /// Six across the 308 pt inside the panel's padding.
-    private static let dialSize: CGFloat = 48
+    /// Seven across the 308 pt inside the panel's padding, 44 pt each. The
+    /// drawing is laid out for 48 and scaled by `dialSize / 48`.
+    private static let dialSize: CGFloat = 42
 
     var body: some View {
         VStack(spacing: 4) {
@@ -59,9 +60,9 @@ struct KnobView: View {
                 .onHover { isHovered = $0 }
 
             // The value replaces the name while the knob is touched or pointed at.
-            // The same text style as the equaliser's Reset.
+            // 9 pt, so Presence fits its 44 pt column.
             Text(isHovered || dragOrigin != nil ? formatted : name)
-                .font(.caption)
+                .font(.system(size: 9))
                 .foregroundStyle(isHovered || dragOrigin != nil ? .primary : .secondary)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -117,6 +118,7 @@ struct KnobView: View {
             let low = min(zero, current)
             let high = max(zero, current)
             let lit = value != 0
+            let s = size.width / 48
 
             func point(_ angle: Angle, _ distance: CGFloat) -> CGPoint {
                 CGPoint(x: center.x + distance * CGFloat(cos(angle.radians)),
@@ -128,15 +130,15 @@ struct KnobView: View {
                 let t = Double(i) / Double(Self.tickCount - 1)
                 let major = i % 5 == 0
                 var tick = Path()
-                tick.move(to: point(angle(t), radius - (major ? 6 : 4)))
-                tick.addLine(to: point(angle(t), radius - 1))
+                tick.move(to: point(angle(t), radius - (major ? 6 : 4) * s))
+                tick.addLine(to: point(angle(t), radius - s))
                 let isLit = lit && t >= low - 0.0001 && t <= high + 0.0001
                 context.stroke(tick, with: .color(isLit ? AppColors.brand : Color.white.opacity(major ? 0.3 : 0.15)),
                                lineWidth: major ? 1.5 : 1)
             }
 
             // The arc: a faint track over the whole travel, red over the set part.
-            let arcRadius = radius - 8.5
+            let arcRadius = radius - 8.5 * s
             var track = Path()
             track.addArc(center: center, radius: arcRadius, startAngle: angle(0), endAngle: angle(1), clockwise: false)
             context.stroke(track, with: .color(Color.white.opacity(0.08)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
@@ -148,7 +150,7 @@ struct KnobView: View {
             }
 
             // The knob face, and the dot that points at the value.
-            let faceRadius = radius - 12
+            let faceRadius = radius - 12 * s
             let face = Path(ellipseIn: CGRect(x: center.x - faceRadius, y: center.y - faceRadius,
                                               width: faceRadius * 2, height: faceRadius * 2))
             context.fill(face, with: .linearGradient(Gradient(colors: [Color(white: 0.30), Color(white: 0.16)]),

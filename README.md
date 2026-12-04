@@ -17,11 +17,12 @@ so macOS cannot vouch for it. It is provided as is, with no warranty, under the 
 ## What it does
 
 - 10 EQ bands from 32 Hz to 16 kHz, plus or minus 12 dB each
-- Six knobs in the CONTROLS section: Gain (-10 to +10, about 12 dB either way), Bass, Mid
+- Seven knobs in the CONTROLS section: Gain (-10 to +10, about 12 dB either way), Bass, Mid
   and Treble (each -10 to +10, about 12 dB either way), Warmth (0 to 10, a little harmonic
-  saturation that makes thin audio sound fuller without making it louder) and Limiter (0 to
+  saturation that makes thin audio sound fuller without making it louder), Limiter (0 to
   10, louder and denser with no peak ever above -0.2 dBFS, which also stops stacked boosts
-  from clipping)
+  from clipping) and Presence (-10 to +10, a one-octave peak at 4 kHz that brings voices and
+  instruments forward or pushes them back)
 - Left/right balance, and a Stereo/Mono choice above the presets (mono plays the average of
   both channels on both sides, for one earbud or hard-panned tracks)
 - Named presets you can save, rename, reorder and delete. The active one is named next to PRESETS, even with the list closed. A preset keeps the bands, the
@@ -143,7 +144,7 @@ Unit, applies the CONTROLS knobs and balance, and writes the result back to the 
 ```
 apps -> tap on the default output (apps muted while the tap is read)
      -> private aggregate device
-     -> IOProc: AUNBandEQ (10 bands + bass, mid, treble), warmth, mono, gain, balance, limiter
+     -> IOProc: AUNBandEQ (10 bands + bass, mid, treble, presence), warmth, mono, gain, balance, limiter
      -> the same output device
 ```
 

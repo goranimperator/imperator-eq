@@ -5,11 +5,11 @@ import Foundation
 /// device and no permission are involved, so it runs from a terminal and plays
 /// nothing.
 ///
-/// - Bass, Mid, Treble: sine tones rendered offline through the EQ unit exactly
-///   as a pipeline configures it, each knob at -10, 0 and +10, gain read at
-///   60 Hz, 1 kHz and 10 kHz. At +-10 a knob moves its own frequency by 9 to 13
-///   dB in the right direction and the other two by under 3 dB; at 0 nothing
-///   moves more than 0.1 dB.
+/// - Bass, Mid, Treble, Presence: sine tones rendered offline through the EQ unit
+///   exactly as a pipeline configures it, each knob at -10, 0 and +10, gain read at
+///   60 Hz, 1 kHz and 10 kHz, and for Presence also 4 kHz. At +-10 a knob moves its
+///   own frequency by 9 to 13 dB in the right direction and the others by under 3
+///   dB; at 0 nothing moves more than 0.1 dB.
 /// - Warmth: a 1 kHz sine through `Warmth.process` at 0, 5 and 10. At 0 the
 ///   signal is untouched; at 10 a -6 dBFS tone gets 2 to 10 % harmonic distortion
 ///   while its level moves under 0.5 dB, and a -20 dBFS tone stays under 2 %.
@@ -25,17 +25,22 @@ import Foundation
 /// Prints `TONE_CHECK_OK` when every case passes.
 enum ToneCheck {
     private static let sampleRate: Float64 = 48_000
-    private static let probes: [(name: String, frequency: Double)] = [("60 Hz", 60), ("1 kHz", 1000), ("10 kHz", 10_000)]
-    private static let knobs = ["Bass", "Mid", "Treble"]
+    private static let probes: [(name: String, frequency: Double)] = [
+        ("60 Hz", 60), ("1 kHz", 1000), ("4 kHz", 4000), ("10 kHz", 10_000),
+    ]
+    /// Each knob and the probe it owns. Presence sits at 4 kHz, where Mid's wide
+    /// peak and Treble's shelf also reach, so only Presence is read there.
+    private static let knobs: [(name: String, probe: Int)] = [("Bass", 0), ("Mid", 1), ("Treble", 3), ("Presence", 2)]
 
     static func run() -> Int32 {
         var failures = 0
-        for (knob, name) in knobs.enumerated() {
+        for (knob, (name, owned)) in knobs.enumerated() {
             for step in [-10, 0, 10] {
                 var settings = EQSettings.flat
                 settings.tone[knob] = Float(step) * EQSettings.toneDecibelsPerStep
                 var line = "\(name) \(step > 0 ? "+" : "")\(step):"
                 for (probe, (label, frequency)) in probes.enumerated() {
+                    if probe == 2 && owned != 2 { continue }
                     guard let gain = measure(settings, frequency: frequency) else {
                         print("\(line) render failed")
                         return 1
@@ -44,7 +49,7 @@ enum ToneCheck {
                     let ok: Bool
                     if step == 0 {
                         ok = abs(gain) < 0.1
-                    } else if probe == knob {
+                    } else if probe == owned {
                         ok = (9...13).contains(abs(gain)) && (gain > 0) == (step > 0)
                     } else {
                         ok = abs(gain) < 3

@@ -190,7 +190,7 @@ struct PopoverContentView: View {
         }
     }
 
-    /// Always open: the six knobs, then the balance slider.
+    /// Always open: the seven knobs, then the balance slider.
     private var controlsSection: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 10) {
@@ -206,6 +206,7 @@ struct PopoverContentView: View {
                     KnobView(name: "Treble", value: $store.controls.treble, range: -10...10)
                     KnobView(name: "Warmth", value: $store.controls.warmth, range: 0...10)
                     KnobView(name: "Limiter", value: $store.controls.limiter, range: 0...10)
+                    KnobView(name: "Presence", value: $store.controls.presence, range: -10...10)
                 }
             }
             balanceSection

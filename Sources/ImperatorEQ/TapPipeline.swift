@@ -7,16 +7,18 @@ struct EQSettings: Sendable, Equatable {
     static let frequencies: [Float] = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
     static let bandCount = frequencies.count
 
-    /// The CONTROLS section's Bass, Mid and Treble, run as three more bands of
-    /// the same `AUNBandEQ` after the ten above, so they need no unit, add no
-    /// latency and no real-time code: a low shelf, a wide peak and a high shelf,
-    /// the shape of a hi-fi tone control. A shelf's frequency is its half-gain
-    /// point, so 120 Hz puts nearly the full boost on 60 Hz and 5 kHz on 10 kHz.
-    /// Treble's corner is pulled below Nyquist on low-rate outputs.
+    /// The CONTROLS section's Bass, Mid, Treble and Presence, run as four more
+    /// bands of the same `AUNBandEQ` after the ten above, so they need no unit,
+    /// add no latency and no real-time code: a low shelf, a wide peak, a high
+    /// shelf (the shape of a hi-fi tone control) and a one-octave peak at 4 kHz
+    /// for clarity. A shelf's frequency is its half-gain point, so 120 Hz puts
+    /// nearly the full boost on 60 Hz and 5 kHz on 10 kHz. Treble's corner is
+    /// pulled below Nyquist on low-rate outputs.
     static let toneBands: [(type: Int, frequency: Float, bandwidth: Float)] = [
         (kAUNBandEQFilterType_LowShelf, 120, 1),
         (kAUNBandEQFilterType_Parametric, 1000, 2),
         (kAUNBandEQFilterType_HighShelf, 5000, 1),
+        (kAUNBandEQFilterType_Parametric, 4000, 1),
     ]
     /// A knob step in dB: the knobs run -10...10, so the range matches the bands' 12 dB.
     static let toneDecibelsPerStep: Float = 1.2
@@ -25,8 +27,8 @@ struct EQSettings: Sendable, Equatable {
     var gains: [Float]
     /// -1 is full left, 1 full right.
     var balance: Float
-    /// Bass, mid and treble gain in dB.
-    var tone: [Float] = [0, 0, 0]
+    /// Bass, mid, treble and presence gain in dB.
+    var tone: [Float] = [0, 0, 0, 0]
     /// Warmth, 0 (off) to 1 (most); see `Warmth`.
     var warmth: Float = 0
     /// The Gain knob in dB.

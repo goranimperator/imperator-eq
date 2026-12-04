@@ -30,7 +30,7 @@ extension EQSettings {
     init(bands: [EQBand], balance: Float, controls: ControlValues, mono: Bool) {
         self.init(gains: bands.map(\.gain), balance: balance)
         self.mono = mono
-        tone = [controls.bass, controls.mid, controls.treble].map { $0 * Self.toneDecibelsPerStep }
+        tone = [controls.bass, controls.mid, controls.treble, controls.presence].map { $0 * Self.toneDecibelsPerStep }
         warmth = controls.warmth / 10
         limiter = controls.limiter / 10
         gain = controls.gain * Self.toneDecibelsPerStep
