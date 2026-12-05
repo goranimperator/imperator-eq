@@ -31,6 +31,9 @@ struct PopoverContentView: View {
             // fades as one, at one level. It all stays usable, so the sound can
             // be set up before the EQ is turned on.
             .opacity(store.isEnabled ? 1 : Self.offOpacity)
+            // A line between the last section of the body and the update rows,
+            // as there is between every other band of the panel.
+            Divider()
             AppUpdateRow()
             UpdatesAccordion()
             Divider()
@@ -265,7 +268,6 @@ struct AppUpdateRow: View {
     var body: some View {
         if let update = UpdateChecker.shared.available {
             VStack(spacing: 0) {
-                Divider()
                 HStack(spacing: 10) {
                     Image(systemName: "arrow.down.circle.fill")
                         .font(.system(size: 16))
@@ -284,6 +286,7 @@ struct AppUpdateRow: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
+                Divider()
             }
         }
     }
