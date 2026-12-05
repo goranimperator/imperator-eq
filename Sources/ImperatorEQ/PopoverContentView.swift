@@ -25,7 +25,6 @@ struct PopoverContentView: View {
                 channelModeSection
                 PresetManagerView()
                 updatePresetBanner
-                UpdateCheckRow()
             }
             .padding(16)
             // With the switch off, everything between the header and the footer
@@ -33,6 +32,7 @@ struct PopoverContentView: View {
             // be set up before the EQ is turned on.
             .opacity(store.isEnabled ? 1 : Self.offOpacity)
             AppUpdateRow()
+            UpdatesAccordion()
             Divider()
             footerView
         }
@@ -289,18 +289,67 @@ struct AppUpdateRow: View {
     }
 }
 
-/// The last rows of the panel body, above the footer: the daily check's switch
-/// on one row, its last result and Check Now on the next, which runs even with the switch off because
-/// it is asked for. The panel has no settings window, so this is where they live.
-struct UpdateCheckRow: View {
+/// The update checker's two rows behind an UPDATES accordion, the last band of the
+/// panel above the footer divider (brandbook 7.4: a menu bar app with no settings
+/// window). Collapsed, since the version number and the daily-check switch are not
+/// what the panel was opened for; it opens itself the first time an update appears,
+/// because this is where the row shows for a user who has denied notifications.
+///
+/// No animation, on purpose: the panel resizes its window at once, so an animated
+/// reveal would leave it standing open around an empty gap.
+struct UpdatesAccordion: View {
     @AppStorage(UpdateChecker.enabledKey) private var checkForUpdates = true
+    @State private var isExpanded = false
+    @State private var autoExpanded = false
+
+    private var updateWaiting: Bool { UpdateChecker.shared.available != nil }
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack {
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: { isExpanded.toggle() }) {
+                HStack {
+                    Text("UPDATES")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(updateWaiting ? AnyShapeStyle(AppColors.brand) : AnyShapeStyle(.secondary))
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            .padding(.top, 12.5)
+            .padding(.bottom, isExpanded ? 0 : 12.5)
+
+            if isExpanded {
+                updateRows
+                    .padding(.top, 12)
+                    .padding(.bottom, 13)
+            }
+        }
+        .transaction { $0.animation = nil }
+        .onAppear(perform: expandOnce)
+        .onChange(of: UpdateChecker.shared.status) { _, _ in expandOnce() }
+    }
+
+    /// Opens the accordion the first time an update is waiting, once per launch,
+    /// so someone who closes it again is not fought on every status change.
+    private func expandOnce() {
+        guard updateWaiting, !autoExpanded else { return }
+        autoExpanded = true
+        isExpanded = true
+    }
+
+    /// The switch on one row; the last result and Check Now, which runs even with
+    /// the switch off because it is asked for, on the next.
+    private var updateRows: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
                 Text("Check for updates")
                     .font(.caption)
-                    .foregroundStyle(.primary)
                 Spacer()
                 Toggle("", isOn: $checkForUpdates)
                     .brandSwitch(anchor: .trailing)
@@ -308,24 +357,27 @@ struct UpdateCheckRow: View {
                         if on { UpdateChecker.shared.checkIfDue() }
                     }
             }
-            .hoverDimmed()
-
-            HStack {
+            HStack(spacing: 8) {
                 Text(status)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(updateWaiting ? AnyShapeStyle(AppColors.brand) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
                 Spacer()
+                if let update = UpdateChecker.shared.available {
+                    HoverButton(action: { UpdateChecker.open(update.page) }) {
+                        Text("Download").font(.caption)
+                    }
+                }
                 HoverButton(action: { Task { await UpdateChecker.shared.check() } }) {
-                    Text("Check Now")
-                        .font(.caption)
+                    Text("Check Now").font(.caption)
                 }
                 .disabled(UpdateChecker.shared.status == .checking)
             }
         }
+        .padding(.horizontal, 16)
     }
 
-    /// The last result, with the running version.
+    /// The last result. A 340 pt row does not name both versions, so no "you have".
     private var status: String {
         let current = UpdateChecker.currentVersion
         switch UpdateChecker.shared.status {
