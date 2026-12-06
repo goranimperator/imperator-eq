@@ -311,9 +311,13 @@ struct UpdatesAccordion: View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: { isExpanded.toggle() }) {
                 HStack {
+                    // Stays .secondary whatever the status. Brandbook 7.4: #A01818
+                    // measures 1.04:1 on this material against the 4.5:1 WCAG AA asks
+                    // of small text, so red reads worse than the grey it replaces.
+                    // The accordion opening itself carries the news.
                     Text("UPDATES")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(updateWaiting ? AnyShapeStyle(AppColors.brand) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(Color.secondary)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .medium))
