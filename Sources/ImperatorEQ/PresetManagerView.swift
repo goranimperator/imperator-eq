@@ -29,6 +29,7 @@ struct PresetManagerView: View {
 
     private static let space = "presetList"
     private static let rowSpacing: CGFloat = 4
+    private static let visibleRows = 5
     /// The same settle imperator-menu-bar-folders and imperator-dock-folder use,
     /// so all three reorder alike.
     private static let settle = Animation.spring(response: 0.32, dampingFraction: 0.8)
@@ -57,6 +58,9 @@ struct PresetManagerView: View {
                     // and follows the pointer while the others slide out of its way,
                     // as in imperator-menu-bar-folders and imperator-dock-folder.
                     GeometryReader { geo in
+                      // Five rows tall at most, the number the built-in presets fill
+                      // before any of yours: past that the list scrolls.
+                      ScrollView(.vertical) {
                         ZStack(alignment: .topLeading) {
                             ForEach(orderedPresets) { preset in
                                 presetRow(preset)
@@ -77,8 +81,9 @@ struct PresetManagerView: View {
                         }
                         .frame(width: geo.size.width, height: listHeight, alignment: .topLeading)
                         .coordinateSpace(name: Self.space)
+                      }
                     }
-                    .frame(height: listHeight)
+                    .frame(height: min(listHeight, maxListHeight))
                 }
                 .padding(.top, 8)
             }
@@ -144,6 +149,13 @@ extension PresetManagerView {
                 .accessibilityAction(named: "Move Up") { move(preset, by: -1) }
                 .accessibilityAction(named: "Move Down") { move(preset, by: 1) }
         }
+    }
+
+    /// The most rows the list shows without scrolling: as many as the built-in
+    /// presets, so a fresh install scrolls nothing and every preset of your own
+    /// adds a row to scroll to.
+    fileprivate var maxListHeight: CGFloat {
+        CGFloat(Self.visibleRows) * pitch - Self.rowSpacing
     }
 
     fileprivate var listHeight: CGFloat {
@@ -330,7 +342,9 @@ struct PresetRowView: View {
                         .foregroundStyle(.tertiary)
                         .help("Drag to reorder")
                 } else {
-                    Color.clear.frame(width: DragGrip.width, height: 1)
+                    // The grip's height too, not only its width: every row has to be
+                    // as tall as the next, because the list lays them out on one pitch.
+                    Color.clear.frame(width: DragGrip.width, height: DragGrip.height)
                 }
                 ActiveDot(isActive: isActive)
                 Text(preset.name)

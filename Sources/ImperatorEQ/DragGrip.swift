@@ -21,6 +21,8 @@ struct DragGrip: View {
 
     /// Two dots and the gap between them.
     static let width: CGFloat = dot * 2 + columnGap
+    /// Three dot rows and the two gaps between them.
+    static let height: CGFloat = dot * 3 + rowGap * 2
 
     var body: some View {
         VStack(spacing: Self.rowGap) {
