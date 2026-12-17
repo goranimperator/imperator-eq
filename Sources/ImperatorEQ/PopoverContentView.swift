@@ -359,7 +359,7 @@ struct UpdatesAccordion: View {
                     .font(.caption)
                 Spacer()
                 Toggle("", isOn: $checkForUpdates)
-                    .brandSwitch(anchor: .trailing, tint: Color.secondary)
+                    .brandSwitch(anchor: .trailing)
                     .onChange(of: checkForUpdates) { _, on in
                         if on { UpdateChecker.shared.checkIfDue() }
                     }

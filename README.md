@@ -175,11 +175,12 @@ queue. The menu bar item stays responsive while it runs.
 ## Build
 
 ```bash
-bash build.sh
+make install
 ```
 
-That runs an arm64 release build, assembles `Imperator EQ.app`, signs it, and copies it to
-`/Applications`. Signing is not optional: Gatekeeper blocks an unsigned bundle.
+That runs an arm64 release build, assembles `build/Imperator EQ.app`, signs it, and copies it to
+`/Applications`. `make build` stops before the copy, `make dist VERSION=x.y.z` writes the zip
+into `dist/`, and `bash build.sh` still works as the older entry point. Signing is not optional: Gatekeeper blocks an unsigned bundle.
 
 `swift build` on its own produces the binary without the app bundle, which is enough for
 checking that the code compiles but not for running the app.
@@ -225,18 +226,12 @@ There are no tests and no linter.
 
 ## Release
 
-Commit everything first. Then set `CFBundleShortVersionString` in `Resources/Info.plist` to the
-new version and `CFBundleVersion` to the commit count plus one (`git rev-list --count HEAD`,
-plus the release commit that is about to exist), build, zip, commit, tag and publish:
+Commit everything first, then run `make release VERSION=x.y.z`. It sets
+`CFBundleShortVersionString` and `CFBundleVersion` (commit count plus the release commit),
+builds, zips, commits, tags, pushes and publishes the GitHub release:
 
 ```bash
-bash build.sh
-mkdir -p dist
-ditto -c -k --sequesterRsrc --keepParent "Imperator EQ.app" "dist/Imperator-EQ-x.y.z.zip"
-git commit -am "Release vx.y.z"
-git tag -a vx.y.z -m "Imperator EQ x.y.z"
-git push origin HEAD vx.y.z
-gh release create vx.y.z --title "Imperator EQ x.y.z" "dist/Imperator-EQ-x.y.z.zip#Imperator EQ x.y.z (macOS)"
+make release VERSION=x.y.z
 ```
 
 Check the zip people download rather than the bundle in the repo: unzip it and run
