@@ -271,7 +271,7 @@ struct AppUpdateRow: View {
                 HStack(spacing: 10) {
                     Image(systemName: "arrow.down.circle.fill")
                         .font(.system(size: 16))
-                        .foregroundStyle(AppColors.brand)
+                        .foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Version \(update.version) is out")
                             .font(.system(size: 12, weight: .medium))
@@ -359,7 +359,7 @@ struct UpdatesAccordion: View {
                     .font(.caption)
                 Spacer()
                 Toggle("", isOn: $checkForUpdates)
-                    .brandSwitch(anchor: .trailing)
+                    .brandSwitch(anchor: .trailing, tint: Color.secondary)
                     .onChange(of: checkForUpdates) { _, on in
                         if on { UpdateChecker.shared.checkIfDue() }
                     }
@@ -367,7 +367,7 @@ struct UpdatesAccordion: View {
             HStack(spacing: 8) {
                 Text(status)
                     .font(.caption)
-                    .foregroundStyle(updateWaiting ? AnyShapeStyle(AppColors.brand) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer()
                 if let update = UpdateChecker.shared.available {
@@ -607,10 +607,10 @@ extension View {
     /// Scaling leaves the layout frame at full size, 54 pt wide, so a switch
     /// scaled from its centre sits 12 pt inside whatever it is aligned to. At the
     /// right end of a row, `anchor: .trailing` puts its drawn edge on the row's.
-    func brandSwitch(anchor: UnitPoint = .center) -> some View {
+    func brandSwitch(anchor: UnitPoint = .center, tint: Color = AppColors.brand) -> some View {
         toggleStyle(.switch)
             .scaleEffect(0.55, anchor: anchor)
-            .tint(AppColors.brand)
+            .tint(tint)
             .labelsHidden()
     }
 
