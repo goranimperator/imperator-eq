@@ -6,11 +6,10 @@ APP_BUNDLE="Imperator EQ.app"
 
 # AppKit picks which generation of a control to draw from the sdk field in the
 # binary's LC_BUILD_VERSION. SwiftPM stamps that field with the deployment
-# target, so without this the app would draw macOS 14 era controls forever.
-# Stamping it here keeps the minimum at 14.2, the first release with Core Audio
-# process taps, while drawing current controls. Keep it equal to platforms: in
-# Package.swift.
-MIN_MACOS="14.2"
+# target; passing the flags here makes the stamp explicit and keeps it on the
+# current SDK. The app supports macOS 27 and later only. Keep MIN_MACOS equal to
+# platforms: in Package.swift and LSMinimumSystemVersion in Info.plist.
+MIN_MACOS="27.0"
 SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
 
 # The minimum lives in three files. A mismatch ships a binary that launches on a
@@ -21,9 +20,9 @@ if [ "${PLIST_MIN}" != "${MIN_MACOS}" ] || ! grep -q "\.macOS(\"${MIN_MACOS}\")"
     exit 1
 fi
 
-# Intel Macs run macOS 14.2 and later too, so the app is built universal rather
-# than inheriting whichever architecture the build machine happens to be.
-ARCHS=(--arch arm64 --arch x86_64)
+# The app runs on Apple silicon only, so the build is arm64 and nothing else.
+# Keep the array non-empty: macOS bash 3.2 with set -u stops on an empty one.
+ARCHS=(--arch arm64)
 
 # An ad-hoc signature's designated requirement is the cdhash, which changes on
 # every build, so macOS treats each update as a different app and drops its TCC
@@ -40,6 +39,13 @@ swift build -c release "${ARCHS[@]}" \
     -Xlinker "${SDK_VERSION}" 2>&1
 
 BIN_PATH="$(swift build -c release "${ARCHS[@]}" --show-bin-path)"
+
+# Refuse to sign and install a binary that is not arm64 only with minos 27.0.
+BUILT_ARCHS="$(lipo -archs "${BIN_PATH}/${APP_NAME}")"
+if [ "${BUILT_ARCHS}" != "arm64" ] || ! otool -l "${BIN_PATH}/${APP_NAME}" | grep -q "minos ${MIN_MACOS}"; then
+    echo "error: expected arm64 with minos ${MIN_MACOS}, got '${BUILT_ARCHS}'." >&2
+    exit 1
+fi
 
 echo "Creating app bundle..."
 rm -rf "${APP_BUNDLE}"

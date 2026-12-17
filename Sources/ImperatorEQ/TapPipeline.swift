@@ -55,8 +55,8 @@ struct EQSettings: Sendable, Equatable {
 ///
 /// Lives in C memory. The IO thread writes it with plain stores and other
 /// threads read it without a lock: every field is an aligned word, which arm64
-/// and x86_64 both store in one piece, so a reader sees the old value or the
-/// new one and never half of each. A stale value is harmless for what these
+/// stores in one piece, so a reader sees the old value or the new one and
+/// never half of each. A stale value is harmless for what these
 /// feed. A lock here would put the real-time thread behind whoever held it.
 struct RenderStats {
     var callbacks: UInt64 = 0
@@ -181,8 +181,8 @@ enum Warmth {
             samples[i] = out
         }
         // In silence the output decays towards 0 but never reaches it: it ends
-        // in the subnormal range, which costs Intel processors far more per
-        // operation, on every sample, until the sound comes back.
+        // in the subnormal range, which can cost far more per operation, on
+        // every sample, until the sound comes back.
         if abs(previousOut) < 1e-15 { previousOut = 0 }
         state[0] = previousIn
         state[1] = previousOut

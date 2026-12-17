@@ -8,8 +8,7 @@ macOS has no built-in EQ for system output. Imperator EQ adds one: it takes the 
 to your current output, runs it through an equaliser, and plays the result on that same output.
 It needs no driver and no per-app setup.
 
-Requires macOS 14.2 or later, Apple silicon or Intel. Built and tested on macOS 27 only; older
-versions are expected to work but have not been verified.
+Requires macOS 27 or later on Apple silicon. Built and tested on macOS 27.3.
 
 Install at your own risk. The app is not notarized and carries no Apple Developer signature,
 so macOS cannot vouch for it. It is provided as is, with no warranty, under the MIT license.
@@ -139,7 +138,7 @@ corner radius, and the reason the constant is not the number it draws, are writt
 
 ## How it works
 
-The app uses a Core Audio process tap, the API macOS 14.2 added for reading other apps'
+The app uses a Core Audio process tap to read other apps'
 audio. The tap sits on the current output device and takes everything apps send to it,
 except the app's own sound. The app reads the tap through a private aggregate device whose
 only other member is that same output, runs each block through Apple's `AUNBandEQ` Audio
@@ -179,7 +178,7 @@ queue. The menu bar item stays responsive while it runs.
 bash build.sh
 ```
 
-That runs a universal release build, assembles `Imperator EQ.app`, signs it, and copies it to
+That runs an arm64 release build, assembles `Imperator EQ.app`, signs it, and copies it to
 `/Applications`. Signing is not optional: Gatekeeper blocks an unsigned bundle.
 
 `swift build` on its own produces the binary without the app bundle, which is enough for
@@ -188,9 +187,8 @@ checking that the code compiles but not for running the app.
 Two things the build does that are easy to miss:
 
 - It stamps the binary with the current SDK through `-Xlinker -platform_version` while keeping
-  the deployment target at macOS 14.2. AppKit picks which generation of controls to draw from
-  that stamp, so without it the app would keep drawing older controls on current systems even
-  though it still has to run on macOS 14.2.
+  the deployment target at macOS 27.0. AppKit picks which generation of controls to draw from
+  that stamp, so the app draws the controls of the SDK it was built with.
 - It signs with the stable `Imperator Dev` certificate rather than ad-hoc. An ad-hoc signature's
   designated requirement is the code hash, which changes on every build, so macOS would treat
   each update as a different app and drop the system audio recording permission. Override

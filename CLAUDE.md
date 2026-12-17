@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Build & Run
 
 ```bash
-bash build.sh          # Universal release build, signs, installs to /Applications/Imperator EQ.app
+bash build.sh          # arm64 release build, signs, installs to /Applications/Imperator EQ.app
 swift build            # Debug build only (no app bundle)
 open "/Applications/Imperator EQ.app"
 "/Applications/Imperator EQ.app/Contents/MacOS/ImperatorEQ" --about-check   # brandbook gate
@@ -16,11 +16,11 @@ Releases follow the steps in README's Release section: tag `vx.y.z` (a fourth pa
 asset `Imperator-EQ-x.y.z.zip`, and `CFBundleVersion` equal to the commit count including the
 release commit.
 
-`build.sh` runs `swift build -c release --arch arm64 --arch x86_64`, assembles the .app bundle (copies Info.plist and AppIcon.icns), codesigns, and copies to /Applications. The codesign step is mandatory: without it Gatekeeper blocks the app.
+`build.sh` runs `swift build -c release --arch arm64`, assembles the .app bundle (copies Info.plist and AppIcon.icns), codesigns, and copies to /Applications. The codesign step is mandatory: without it Gatekeeper blocks the app.
 
 Two things in `build.sh` are load-bearing and must not be simplified away:
 
-- **SDK stamp.** `-Xlinker -platform_version -Xlinker macos -Xlinker 14.2 -Xlinker <sdk>` stamps `LC_BUILD_VERSION` with the current SDK while keeping the deployment target at macOS 14.2, the first release with Core Audio process taps. AppKit picks which generation of a control to draw from that `sdk` field, and SwiftPM otherwise stamps it with the deployment target. Verify with `otool -l <binary> | awk '/LC_BUILD_VERSION/,/^$/'`: it must read `minos 14.2` and the current `sdk`. `MIN_MACOS` in build.sh and `platforms:` in Package.swift must stay equal.
+- **SDK stamp.** `-Xlinker -platform_version -Xlinker macos -Xlinker 27.0 -Xlinker <sdk>` stamps `LC_BUILD_VERSION` with the current SDK and a deployment target of macOS 27.0 (macOS 14.2 added Core Audio process taps, but the app supports macOS 27 and later on Apple silicon only). AppKit picks which generation of a control to draw from that `sdk` field, and SwiftPM otherwise stamps it with the deployment target. Verify with `otool -l <binary> | awk '/LC_BUILD_VERSION/,/^$/'`: it must read `minos 27.0` and the current `sdk`. `MIN_MACOS` in build.sh and `platforms:` in Package.swift must stay equal.
 - **Stable signing identity.** The app signs with `Imperator Dev`, not ad-hoc. An ad-hoc designated requirement is the cdhash, which changes every build, so macOS treats each update as a new app and drops its TCC grants. This app needs the System Audio Recording grant (see below), so ad-hoc would mean re-granting on every update. Override with `IMPERATOR_SIGN_IDENTITY`.
 
 There are no tests and no linter configured. Three gates are built into the binary (the third, `--tone-check`, is described under Key Files):
