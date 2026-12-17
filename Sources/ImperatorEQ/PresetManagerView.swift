@@ -46,7 +46,7 @@ struct PresetManagerView: View {
                         Spacer()
                         HoverButton(action: { showSaveSheet = true }) {
                             HStack(spacing: 4) {
-                                PanelIcon(LucideIcons.plus)
+                                PanelIcon(PanelIcons.plus)
                                 Text("Save current as new preset")
                                     .font(.caption)
                             }

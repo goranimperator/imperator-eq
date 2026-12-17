@@ -8,22 +8,35 @@ import AppKit
 /// happened while the header drew the `waveform` SF Symbol and the status item
 /// drew this.
 ///
-/// Lucide's `audio-lines` on a 24-unit viewBox, stroked as a template image so
-/// AppKit tints it for the menu bar and for the header's foreground style.
+/// Drawn here, not taken from an icon set: six vertical strokes with round
+/// ends on a 24-unit grid, uneven in height like a sound wave. It is a template
+/// image, so AppKit tints it for the menu bar and for the header's foreground
+/// style.
 enum StatusItemIcon {
-    private static let svg = """
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>
-    """
+    /// Each bar: x, then the bottom and top of the stroke, in 24-unit
+    /// coordinates measured from the top of the glyph.
+    private static let bars: [(x: CGFloat, top: CGFloat, bottom: CGFloat)] = [
+        (2, 10, 13), (6, 6, 17), (10, 3, 21), (14, 8, 15), (18, 5, 18), (22, 10, 13),
+    ]
 
     /// Brandbook 8.1: 18 x 18pt, template, in a `.squareLength` status item.
     /// The header asks for 16 so the glyph sits with the headline rather than
-    /// over it.
+    /// over it. Every measure scales with `size`.
     static func make(size: CGFloat = 18) -> NSImage {
-        guard let data = svg.data(using: .utf8), let image = NSImage(data: data) else {
-            return NSImage()
+        let image = NSImage(size: NSSize(width: size, height: size), flipped: true) { rect in
+            let unit = rect.width / 24
+            let path = NSBezierPath()
+            for bar in bars {
+                path.move(to: NSPoint(x: bar.x * unit, y: bar.top * unit))
+                path.line(to: NSPoint(x: bar.x * unit, y: bar.bottom * unit))
+            }
+            path.lineWidth = 2 * unit
+            path.lineCapStyle = .round
+            NSColor.black.setStroke()
+            path.stroke()
+            return true
         }
         image.isTemplate = true
-        image.size = NSSize(width: size, height: size)
         return image
     }
 }

@@ -262,7 +262,7 @@ Check the zip people download rather than the bundle in the repo: unzip it and r
 | `Sources/ImperatorEQ/AboutCheck.swift` | Brandbook gate for the About panel |
 | `docs/screenshot.png` | The panel, for this README |
 | `Sources/ImperatorEQ/Theme.swift` | `AppColors`, the Imperator palette |
-| `Sources/ImperatorEQ/LucideIcons.swift` | The three Lucide icons, as their SVG source |
+| `Sources/ImperatorEQ/PanelIcons.swift` | The plus, check and reset icons, drawn in code |
 | `Sources/ImperatorEQ/UpdateChecker.swift` | The daily check for a newer release on GitHub |
 
 ## Known limits
@@ -289,10 +289,7 @@ on first launch, and again after each downloaded update.
 
 ## Third-party
 
-Three icons, plus, check and Reset's rotate arrow, come from [Lucide](https://lucide.dev) under
-the ISC License (plus and check also under Feather's MIT License); the notices are in
-`Resources/ThirdPartyNotices.txt` and inside the app bundle. Beyond
-that the app uses Apple frameworks only.
+The app uses Apple frameworks only. Every icon, the menu bar glyph included, is drawn in code.
 
 ## License
 

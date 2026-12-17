@@ -40,7 +40,6 @@ build:
 	cp "$$BIN" "$(BUNDLE)/Contents/MacOS/$(BINARY_NAME)"
 	cp Resources/Info.plist "$(BUNDLE)/Contents/Info.plist"
 	cp Resources/AppIcon.icns "$(BUNDLE)/Contents/Resources/AppIcon.icns"
-	cp Resources/ThirdPartyNotices.txt "$(BUNDLE)/Contents/Resources/ThirdPartyNotices.txt"
 	@if [ "$(CODESIGN_IDENTITY)" != "-" ] && ! security find-identity -v -p codesigning | grep -qF -e "$(CODESIGN_IDENTITY)"; then \
 		echo "error: codesigning identity '$(CODESIGN_IDENTITY)' not found. Ad-hoc drops the System Audio Recording grant on every update." >&2; exit 1; fi
 	codesign --force --sign "$(CODESIGN_IDENTITY)" "$(BUNDLE)"

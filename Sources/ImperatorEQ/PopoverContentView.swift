@@ -169,15 +169,15 @@ struct PopoverContentView: View {
     private var updatePresetBanner: some View {
         if !store.presetsExpanded, let preset = store.activePreset, !preset.isDefault, store.differs(from: preset) {
             HStack(spacing: 8) {
-                PanelButton(title: "Update preset", isSelected: true, isToggle: false, icon: LucideIcons.check) {
+                PanelButton(title: "Update preset", isSelected: true, isToggle: false, icon: PanelIcons.check) {
                     store.updatePreset(preset)
                 }
                 .help("Save the current sound into \(preset.name)")
-                PanelButton(title: "New preset", isSelected: false, isToggle: false, icon: LucideIcons.plus) {
+                PanelButton(title: "New preset", isSelected: false, isToggle: false, icon: PanelIcons.plus) {
                     showNewPresetSheet = true
                 }
                 .help("Save the current sound as a new preset")
-                PanelButton(title: "Reset preset", isSelected: false, isToggle: false, icon: LucideIcons.rotateCCW) {
+                PanelButton(title: "Reset preset", isSelected: false, isToggle: false, icon: PanelIcons.reset) {
                     store.revertToActivePreset()
                 }
                 .help("Go back to \(preset.name) as saved")
@@ -465,7 +465,7 @@ struct PanelButton: View {
     let title: String
     let isSelected: Bool
     var isToggle = true
-    /// A `LucideIcons` icon before the title.
+    /// A `PanelIcons` icon before the title.
     var icon: NSImage?
     let action: () -> Void
     @State private var isHovered = false
@@ -505,7 +505,7 @@ struct ResetButton: View {
     var body: some View {
         HoverButton(action: action) {
             HStack(spacing: 4) {
-                PanelIcon(LucideIcons.rotateCCW)
+                PanelIcon(PanelIcons.reset)
                 Text("Reset")
                     .font(.caption)
             }
@@ -513,7 +513,7 @@ struct ResetButton: View {
     }
 }
 
-/// A `LucideIcons` icon beside caption text, in the text's colour.
+/// A `PanelIcons` icon beside caption text, in the text's colour.
 struct PanelIcon: View {
     let image: NSImage
 
@@ -618,15 +618,12 @@ extension View {
         modifier(HoverDimmed())
     }
 
-    /// A row in the output or preset list: its padding, the brand wash under
-    /// the pointer, and a tap anywhere on it.
+    /// A row in the output or preset list: its padding and a tap anywhere on it.
+    /// No hover wash: the radio rows stay flat under the pointer. `isHovered` is
+    /// still tracked, because the preset rows slide their tools in on it.
     func listRow(isHovered: Binding<Bool>, onTap: @escaping () -> Void) -> some View {
         padding(.horizontal, 8)
             .padding(.vertical, 6)
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(isHovered.wrappedValue ? AppColors.brand.opacity(0.1) : Color.clear)
-            )
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
             .onHover { isHovered.wrappedValue = $0 }
