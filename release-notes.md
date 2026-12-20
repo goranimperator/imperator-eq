@@ -8,6 +8,7 @@
 - The Stereo and Mono buttons and the Update preset, New preset and Reset preset buttons now match the buttons in the other Imperator apps.
 - The reset icon is redrawn, so its arrowhead no longer touches the circle.
 - A knob shows its value while you turn it.
+- The slider thumbs have the same dark grey face as the knobs.
 - When a new version is available, the UPDATES section opens by itself, once each time the app starts. The separate update row is gone.
 - The About panel shows the website as www.goranimperator.com.
 

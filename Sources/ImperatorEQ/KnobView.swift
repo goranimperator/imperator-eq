@@ -1,6 +1,14 @@
 import AppKit
 import SwiftUI
 
+/// The face of everything in the panel that you turn or drag: the CONTROLS knobs and
+/// the thumbs of the band and balance sliders (Goran, 2026-12-20). A dark grey,
+/// lighter at the top, with a faint rim.
+enum ControlFace {
+    static let gradient = Gradient(colors: [Color(white: 0.30), Color(white: 0.16)])
+    static let rim = Color.white.opacity(0.12)
+}
+
 /// A rotary knob for the CONTROLS section, turned the way Logic Pro's are:
 /// press and drag up to raise it, down to lower it. Shift drags four times
 /// finer, Option-click and double-click return it to 0.
@@ -9,9 +17,9 @@ import SwiftUI
 /// Treble, Presence, Gain: -10...10) is bipolar: 0 sits at 12 o'clock and the red arc and
 /// the lit ticks grow from there towards the value. A range that starts at 0
 /// (Warmth: 0...10) grows from the bottom left, like the reference. The dot on
-/// the face is the same grey as the slider thumbs (`.secondary`): brand red
-/// measures 1.73:1 on this panel, so the red marks cannot be the only thing that
-/// shows where the knob points.
+/// the face is `.secondary`: brand red measures 1.73:1 on this panel, so the red
+/// marks cannot be the only thing that shows where the knob points. The face is
+/// `ControlFace`, which the slider thumbs share.
 struct KnobView: View {
     let name: String
     @Binding var value: Float
@@ -156,10 +164,10 @@ struct KnobView: View {
             let faceRadius = radius - 12 * s
             let face = Path(ellipseIn: CGRect(x: center.x - faceRadius, y: center.y - faceRadius,
                                               width: faceRadius * 2, height: faceRadius * 2))
-            context.fill(face, with: .linearGradient(Gradient(colors: [Color(white: 0.30), Color(white: 0.16)]),
+            context.fill(face, with: .linearGradient(ControlFace.gradient,
                                                      startPoint: CGPoint(x: center.x, y: center.y - faceRadius),
                                                      endPoint: CGPoint(x: center.x, y: center.y + faceRadius)))
-            context.stroke(face, with: .color(Color.white.opacity(0.12)), lineWidth: 1)
+            context.stroke(face, with: .color(ControlFace.rim), lineWidth: 1)
             let dot = point(angle(current), faceRadius * 0.62)
             context.fill(Path(ellipseIn: CGRect(x: dot.x - 2, y: dot.y - 2, width: 4, height: 4)),
                          with: .color(.secondary))

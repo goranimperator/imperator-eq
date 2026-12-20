@@ -76,7 +76,7 @@ success; the manual ones are Goran's.
   EVIDENCE: 2026-12-20: README states macOS 27.3, the presets' native drag, the knob value while turning, the panel's corner and top edge from the book, make release from imperator.mk, and the new files in Layout; CLAUDE.md the Makefile build, the 27.3 stamp, the book's panel class and activation, no hover, and every new file. build.sh is gone from both, with the file.
 
 - [x] G17: Goran has looked at the installed panel and approved it
-  EVIDENCE: Goran, 2026-12-20, on the installed build: approved the panel and kept the switches on the output rows ("ja, behåll switcharna", translated: yes, keep the switches).
+  EVIDENCE: Goran, 2026-12-20, on the installed build: approved the panel and kept the switches on the output rows (his words, translated: "yes, keep the switches"). On the slider thumbs with the knobs' face, the same day: "much better" (translated).
 
 - [x] G18: your own presets come first in PRESETS and the built-in ones below them (Goran, 2026-12-20)
   CHECK: python3 -c "t=open('Sources/ImperatorEQ/PresetManagerView.swift').read(); i=t.find('ForEach(own)'); j=t.find('ForEach(builtIn)'); print('OWN_FIRST' if 0 <= i < j else 'WRONG_ORDER')"
@@ -87,3 +87,8 @@ success; the manual ones are Goran's.
   CHECK: python3 -c "t=open('Sources/ImperatorEQ/PresetManagerView.swift').read(); i=t.find('Image(systemName: \"trash\")'); w=t[i:t.find('}', i)]; print('TRASH_TEXT_COLOUR' if i >= 0 and 'AppColors.brand' not in w and '.red' not in w and 'Color(red' not in w else 'TRASH_RED')"
   EXPECT: TRASH_TEXT_COLOUR
   EVIDENCE: automatic-evidence=v1; definition-sha256=5627fb2b39ad00bae5c48b74f0d54d728b7b5b08216b85f376ae9d6b763aec17; exit=0; EXPECT=matched; output-sha256=4a7ccae3c22e4d5f187c61e21450c90260ac6da2e85e5e4149048fcac68ce25b; output-bytes=18; shell=/bin/sh; cwd=/Users/goran/Code/imperator/imperator-eq; path=693a388e39bb/33 entries
+
+- [x] G20: the thumbs of the band and balance sliders have the knobs' face, `ControlFace` (Goran, 2026-12-20)
+  CHECK: grep -q "ControlFace.gradient" Sources/ImperatorEQ/EQBandsView.swift && grep -q "ControlFace.gradient" Sources/ImperatorEQ/EQSlider.swift && grep -q "linearGradient(ControlFace.gradient" Sources/ImperatorEQ/KnobView.swift && ! grep -q "fill(Color.secondary)" Sources/ImperatorEQ/EQBandsView.swift Sources/ImperatorEQ/EQSlider.swift && echo THUMBS_SHARE_FACE
+  EXPECT: THUMBS_SHARE_FACE
+  EVIDENCE: automatic-evidence=v1; definition-sha256=038a9a7bb0d957a4bb4b7cb51a2458160b48c4d74ae40036d50b565f457c2770; exit=0; EXPECT=matched; output-sha256=7d05b2bbb5f1238c0c1448d4ec9649bff8e0dac9d1401129e79c71bc1db2c54b; output-bytes=18; shell=/bin/sh; cwd=/Users/goran/Code/imperator/imperator-eq; path=693a388e39bb/33 entries

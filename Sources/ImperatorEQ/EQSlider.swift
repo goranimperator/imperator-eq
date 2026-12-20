@@ -74,8 +74,10 @@ struct EQSlider: View {
                 }
             }
 
+            // The knobs' face (ControlFace).
             Circle()
-                .fill(Color.secondary)
+                .fill(LinearGradient(gradient: ControlFace.gradient, startPoint: .top, endPoint: .bottom))
+                .overlay(Circle().stroke(ControlFace.rim, lineWidth: 1))
                 .frame(width: thumbSize, height: thumbSize)
                 .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
                 .position(x: thumbCenterX, y: centerY)

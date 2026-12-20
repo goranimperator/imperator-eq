@@ -261,7 +261,7 @@ Check the zip people download rather than the bundle in the repo: unzip it and r
 | `Sources/ImperatorEQ/ActionButton.swift` | The grey filled button of the permission notice |
 | `Sources/ImperatorEQ/DragGrip.swift` | The grip on a preset you can drag |
 | `Sources/ImperatorEQ/EQBandsView.swift` | The band sliders |
-| `Sources/ImperatorEQ/KnobView.swift` | The rotary knobs in the CONTROLS section |
+| `Sources/ImperatorEQ/KnobView.swift` | The rotary knobs in the CONTROLS section, and the face they share with the slider thumbs |
 | `Sources/ImperatorEQ/ToneCheck.swift` | The `--tone-check` self-check for the knobs |
 | `Sources/ImperatorEQ/EQSlider.swift` | The slider control |
 | `Sources/ImperatorEQ/OutputDeviceView.swift` | Output device picker: one row per output, the chosen one switched on |

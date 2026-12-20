@@ -55,8 +55,10 @@ struct EQBandColumn: View {
                 }
 
                 let fillHeight = normalizedGain * maxHeight
+                // The knobs' face (ControlFace).
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(Color.secondary)
+                    .fill(LinearGradient(gradient: ControlFace.gradient, startPoint: .top, endPoint: .bottom))
+                    .overlay(RoundedRectangle(cornerRadius: 3).stroke(ControlFace.rim, lineWidth: 1))
                     .frame(width: width * 0.5, height: 14)
                     .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
                     .offset(y: -(fillHeight - 7))
