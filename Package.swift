@@ -13,10 +13,18 @@ let package = Package(
         .executableTarget(
             name: "ImperatorEQ",
             path: "Sources/ImperatorEQ",
-            // swift-tools-version 6.4 turns on Swift 6 language mode, which this
-            // pre-concurrency code does not compile under. That migration is a
-            // separate job from the SDK stamp.
-            swiftSettings: [.swiftLanguageMode(.v5)]
+            // The Xcode 27 template defaults: everything is @MainActor unless it says
+            // otherwise, and the compiler rejects data races rather than warning. What
+            // runs off the main actor says so: the engine queue, the HAL's IO and
+            // listener threads and the icons' drawing are `nonisolated`, and the TCC
+            // completion is `@Sendable`.
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+                .defaultIsolation(MainActor.self),
+                .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+                .enableUpcomingFeature("InferIsolatedConformances"),
+                .enableUpcomingFeature("MemberImportVisibility"),
+            ]
         )
     ]
 )

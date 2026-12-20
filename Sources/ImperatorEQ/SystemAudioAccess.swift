@@ -24,8 +24,11 @@ enum SystemAudioAccess {
     private static let service = "kTCCServiceAudioCapture" as CFString
 
     private typealias PreflightFunction = @convention(c) (CFString, CFDictionary?) -> Int
+    // TCC calls the completion on an arbitrary queue. `@Sendable` keeps the block
+    // passed in off the main actor, the module default, which it would otherwise
+    // take without a word from the compiler.
     private typealias RequestFunction = @convention(c) (CFString, CFDictionary?,
-                                                         @escaping @convention(block) (Bool) -> Void) -> Void
+                                                         @escaping @Sendable @convention(block) (Bool) -> Void) -> Void
 
     private static let tcc: UnsafeMutableRawPointer? =
         dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW)

@@ -1,9 +1,10 @@
 import AudioToolbox
 import CoreAudio
 import Foundation
+import os
 
 /// What the pipeline applies. Plain values so they can cross threads.
-struct EQSettings: Sendable, Equatable {
+nonisolated struct EQSettings: Sendable, Equatable {
     static let frequencies: [Float] = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
     static let bandCount = frequencies.count
 
@@ -58,7 +59,7 @@ struct EQSettings: Sendable, Equatable {
 /// stores in one piece, so a reader sees the old value or the new one and
 /// never half of each. A stale value is harmless for what these
 /// feed. A lock here would put the real-time thread behind whoever held it.
-struct RenderStats {
+nonisolated struct RenderStats {
     var callbacks: UInt64 = 0
     /// Cycles that skipped the EQ and copied the tap straight through, because
     /// the EQ failed or the cycle was larger than the scratch buffers.
@@ -76,7 +77,7 @@ struct RenderStats {
 }
 
 /// Written by the engine's queue, read by the IO thread every cycle.
-struct RenderParams {
+nonisolated struct RenderParams {
     /// The Gain knob as a linear factor.
     var outputGain: Float = 1
     var balance: Float = 0
@@ -89,7 +90,7 @@ struct RenderParams {
 /// The Stereo/Mono choice: mono puts the average of left and right on both, so
 /// one earbud, or a track panned hard to one side, still carries everything.
 /// It runs on the EQ's output, before balance, so balance still pans the result.
-enum Mono {
+nonisolated enum Mono {
     static func process(left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>, frames: Int) {
         for i in 0..<frames {
             let mid = (left[i] + right[i]) * 0.5
@@ -108,7 +109,7 @@ enum Mono {
 /// No lookahead, because latency is what this app avoids: the gain drops at
 /// once on a peak and recovers over 100 ms. All channels share one gain, so the
 /// stereo image does not move. At 0 it is out of the path entirely.
-enum Limiter {
+nonisolated enum Limiter {
     /// -0.2 dBFS.
     static let ceiling: Float = 0.977
     static let releaseSeconds: Float = 0.1
@@ -149,7 +150,7 @@ enum Limiter {
 /// moves, which is the "without changing the volume" part; and harmonics stop
 /// at 3x the input, so it aliases far less than a clipper. The x^2 term also
 /// makes a little DC, which a 3.5 Hz blocker removes.
-enum Warmth {
+nonisolated enum Warmth {
     static let a2: Float = 0.2
     static let a3: Float = 0.1
     static let blockerHz: Float = 3.5
@@ -189,7 +190,7 @@ enum Warmth {
     }
 }
 
-enum PipelineError: Error, CustomStringConvertible {
+nonisolated enum PipelineError: Error, CustomStringConvertible {
     case noOutputDevice
     case ownProcessUnknown
     case tap(OSStatus)
@@ -242,7 +243,7 @@ enum PipelineError: Error, CustomStringConvertible {
 /// Every function here talks to coreaudiod and can block, so the pipeline is
 /// built, changed and torn down only on the engine's queue, never on the main
 /// thread.
-final class TapPipeline {
+nonisolated final class TapPipeline {
     /// Larger than any cycle the HAL asks for at the buffer sizes used here;
     /// a larger cycle is passed through unprocessed rather than dropped.
     static let maxFrames = 4096
@@ -588,7 +589,7 @@ final class TapPipeline {
 
 /// State the IOProc reads. Allocated once per pipeline and never resized while
 /// the IOProc can run.
-private final class RenderContext {
+private nonisolated final class RenderContext {
     let eqUnit: AudioUnit
     /// Index of the tap's buffer in the IOProc's input list.
     let tapBufferIndex: Int
@@ -811,8 +812,11 @@ private final class RenderContext {
     }
 }
 
+// Both callbacks run on the HAL's real-time IO thread, so they are `nonisolated`
+// like everything they reach.
+
 /// Feeds the EQ from the planes the IOProc just filled.
-private let eqInputCallback: AURenderCallback = { refCon, _, _, _, frames, ioData in
+private nonisolated let eqInputCallback: AURenderCallback = { refCon, _, _, _, frames, ioData in
     guard let ioData else { return kAudio_ParamError }
     let context = Unmanaged<RenderContext>.fromOpaque(refCon).takeUnretainedValue()
     let list = UnsafeMutableAudioBufferListPointer(ioData)
@@ -829,7 +833,7 @@ private let eqInputCallback: AURenderCallback = { refCon, _, _, _, frames, ioDat
     return noErr
 }
 
-private let tapIOProc: AudioDeviceIOProc = { _, _, input, inputTime, output, outputTime, clientData in
+private nonisolated let tapIOProc: AudioDeviceIOProc = { _, _, input, inputTime, output, outputTime, clientData in
     guard let clientData else { return noErr }
     Unmanaged<RenderContext>.fromOpaque(clientData).takeUnretainedValue()
         .render(input: input, inputTime: inputTime, output: output, outputTime: outputTime)

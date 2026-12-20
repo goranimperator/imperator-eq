@@ -11,8 +11,9 @@ import AppKit
 /// Drawn here, not taken from an icon set: six vertical strokes with round
 /// ends on a 24-unit grid, uneven in height like a sound wave. It is a template
 /// image, so AppKit tints it for the menu bar and for the header's foreground
-/// style.
-enum StatusItemIcon {
+/// style. `nonisolated`, because AppKit may call an image's drawing handler on
+/// whatever thread draws it, where a main-actor handler would trap.
+nonisolated enum StatusItemIcon {
     /// Each bar: x, then the bottom and top of the stroke, in 24-unit
     /// coordinates measured from the top of the glyph.
     private static let bars: [(x: CGFloat, top: CGFloat, bottom: CGFloat)] = [

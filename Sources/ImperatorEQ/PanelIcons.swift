@@ -4,7 +4,8 @@ import AppKit
 /// strokes on a 24-unit grid with round caps and joins, so they match the menu
 /// bar glyph (`StatusItemIcon`) and need no icon set or third-party notice.
 /// Template images, so they take the colour of the text next to them.
-enum PanelIcons {
+/// `nonisolated` for the reason `StatusItemIcon` gives.
+nonisolated enum PanelIcons {
     static let plus = make { path in
         path.move(to: NSPoint(x: 5, y: 12)); path.line(to: NSPoint(x: 19, y: 12))
         path.move(to: NSPoint(x: 12, y: 5)); path.line(to: NSPoint(x: 12, y: 19))

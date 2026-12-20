@@ -310,14 +310,16 @@ enum ToneCheck {
         return 2 * power.squareRoot() / Double(count)
     }
 
-    private final class Sine {
+    private nonisolated final class Sine {
         static let amplitude = 0.1
         let step: Double
         var phase = 0.0
         init(frequency: Double, sampleRate: Double) { step = 2 * .pi * frequency / sampleRate }
     }
 
-    private static let sineCallback: AURenderCallback = { refCon, _, _, _, frames, ioData in
+    // An AudioToolbox render callback, kept off the main actor like the pipeline's
+    // own. Here `AudioUnitRender` calls it on the main thread, offline.
+    private nonisolated static let sineCallback: AURenderCallback = { refCon, _, _, _, frames, ioData in
         guard let ioData else { return kAudio_ParamError }
         let sine = Unmanaged<Sine>.fromOpaque(refCon).takeUnretainedValue()
         let list = UnsafeMutableAudioBufferListPointer(ioData)

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import CoreAudio
 import Foundation
 import os
@@ -24,7 +25,7 @@ enum EngineState: Equatable {
     case failed(deviceName: String)
 }
 
-let engineLog = Logger(subsystem: "com.goranimperator.ImperatorEQ", category: "engine")
+nonisolated let engineLog = Logger(subsystem: "com.goranimperator.ImperatorEQ", category: "engine")
 
 extension EQSettings {
     init(bands: [EQBand], balance: Float, controls: ControlValues, mono: Bool) {
@@ -298,7 +299,7 @@ final class AudioEngine: ObservableObject {
 
 // MARK: - Engine queue
 
-struct EngineRequest: Sendable {
+nonisolated struct EngineRequest: Sendable {
     /// Whether a pipeline should be running.
     var run: Bool
     /// Tear down and build again even when nothing seems to have changed:
@@ -306,7 +307,7 @@ struct EngineRequest: Sendable {
     var forceRebuild: Bool
 }
 
-enum EngineOutcome: Sendable {
+nonisolated enum EngineOutcome: Sendable {
     case stopped
     case running
     /// The reason is in the log, written where the failure happened.
@@ -317,7 +318,7 @@ enum EngineOutcome: Sendable {
 /// never on the main thread: creating a tap, an aggregate device or an IOProc
 /// waits on coreaudiod, and a wait there on the main thread freezes the menu
 /// bar item before it is ever drawn.
-final class EngineController: @unchecked Sendable {
+nonisolated final class EngineController: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.goranimperator.ImperatorEQ.engine", qos: .userInitiated)
 
     /// Set once, from the main thread, before the first request.
@@ -339,6 +340,9 @@ final class EngineController: @unchecked Sendable {
     private var wantsRun = false
     private var watchdog: DispatchSourceTimer?
     private var deviceListener: PropertyListener?
+    /// Counts `watch` calls, so a device notification can tell whether the
+    /// pipeline it was queued for is still the one running.
+    private var watchGeneration = 0
     private var lastCallbacks: UInt64 = 0
     private var stalledTicks = 0
     /// Consecutive health ticks with IO moving.
@@ -515,10 +519,12 @@ final class EngineController: @unchecked Sendable {
             CoreAudioDevices.address(kAudioDevicePropertyStreamConfiguration, scope: kAudioObjectPropertyScopeOutput),
             CoreAudioDevices.address(kAudioDevicePropertyDeviceIsAlive),
         ]
+        watchGeneration += 1
+        let generation = watchGeneration
         deviceListener = PropertyListener(object: pipeline.outputDevice, addresses: addresses,
-                                          queue: queue) { [weak self, weak pipeline] in
+                                          queue: queue) { [weak self] in
             // Queued before this pipeline was replaced: about one that is gone.
-            guard let self, let pipeline, self.pipeline === pipeline else { return }
+            guard let self, self.watchGeneration == generation, let pipeline = self.pipeline else { return }
             let device = pipeline.outputDevice
             let alive = (CoreAudioDevices.value(device, kAudioDevicePropertyDeviceIsAlive, as: UInt32.self) ?? 0) != 0
             let rate = CoreAudioDevices.value(device, kAudioDevicePropertyNominalSampleRate, as: Float64.self) ?? 0

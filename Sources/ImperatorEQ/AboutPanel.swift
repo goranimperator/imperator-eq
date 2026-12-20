@@ -116,7 +116,7 @@ struct AboutView: View {
 
             Text(AboutView.copyrightText())
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
 
             // A Button rather than a Text with a tap gesture: a tap gesture is
             // reachable by the mouse alone, and this is the one link in the app.

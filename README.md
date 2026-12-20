@@ -27,8 +27,9 @@ so macOS cannot vouch for it. It is provided as is, with no warranty, under the 
 - Left/right balance, and a Stereo/Mono choice above the presets (mono plays the average of
   both channels on both sides, for one earbud or hard-panned tracks)
 - Named presets you can save, rename, reorder and delete. Yours sit at the top of the list,
-  the built-in presets below them. Drag one of yours by the grip at its left: it lifts and the
-  others slide out of its way, with macOS's own drag to reorder. The list shows five rows and scrolls past that. The active one is named next to PRESETS, even with the list closed. A preset keeps the bands, the
+  the built-in presets below them. Drag one of yours by the grip at its left, with macOS's own
+  drag to reorder: it lifts, the others slide out of its way, and when you let go it glides into
+  its place. The list shows five rows and scrolls past that. The active one is named next to PRESETS, even with the list closed. A preset keeps the bands, the
   knobs, balance and Stereo/Mono. When the sound moves away from the active preset, a red
   **Update** pill appears on its row. With PRESETS closed, three buttons at the bottom of the
   panel take over: **Update preset** saves into it, **New preset** saves the sound as a new
@@ -82,7 +83,7 @@ to starting the EQ and letting macOS show its own prompt.
 
 **Notifications.** Asked the first time there is a newer version to tell you about, never at
 first launch. Allow it and you get one notification per new version; deny it and nothing
-breaks, the new version still shows as a row in the panel.
+breaks, the new version still shows under **UPDATES** in the panel.
 
 **Network.** One request a day, the update check: a `GET` to
 `api.github.com/repos/goranimperator/imperator-eq/releases/latest`. It sends nothing but the
@@ -114,7 +115,8 @@ The output list sets the Mac's sound output, the same setting as the Sound menu,
 follows it. **Open at Login** starts the app with the Mac.
 
 **Updates.** Once a day the app asks GitHub whether a newer release is out. When there is one,
-a row above the footer says so and sends one notification; **Download** and the notification
+the **UPDATES** section at the bottom of the panel opens by itself, once each time the app
+starts, and the app sends one notification. **Download** in that section and the notification
 both open the release page. Installing is up to you, and a downloaded update meets Gatekeeper
 like the first install: choose **Done** and run the `xattr` command from Install again. The
 **Check for updates** switch under **UPDATES**, the last section of the panel, turns the daily check off, and **Check Now** checks
@@ -133,7 +135,8 @@ but not your presets.
 The panel is drawn by the app, not by `NSPopover`. macOS 27 draws its own menu bar panels as
 plain rounded rectangles with no arrow and no open or close animation, set on the menu bar's
 bottom edge, and `NSPopover` draws neither that shape nor that corner and offers no way to set
-one. The panel is the Imperator brandbook's own class, with the 16.75pt continuous corner of
+one. Like the system's panels, this one opens and closes at once, and it closes when another
+app comes to the front, for example with Command-Tab. The panel is the Imperator brandbook's own class, with the 16.75pt continuous corner of
 macOS 27.3's menu bar panels; the measurements are in the brandbook (sections 6.1 and 13).
 
 ## How it works
@@ -193,7 +196,7 @@ Two things the build does that are easy to miss:
 - It signs with the stable `Imperator Dev` certificate rather than ad-hoc. An ad-hoc signature's
   designated requirement is the code hash, which changes on every build, so macOS would treat
   each update as a different app and drop the system audio recording permission. Override
-  with `IMPERATOR_SIGN_IDENTITY` if you are building on a machine without that certificate.
+  with `CODESIGN_IDENTITY` if you are building on a machine without that certificate.
 
 Three self-checks are built into the app. The first measures the About panel against the
 brandbook instead of trusting its own constants:
@@ -266,6 +269,7 @@ Check the zip people download rather than the bundle in the repo: unzip it and r
 | `Sources/ImperatorEQ/EQSlider.swift` | The slider control |
 | `Sources/ImperatorEQ/OutputDeviceView.swift` | Output device picker: one row per output, the chosen one switched on |
 | `Sources/ImperatorEQ/PresetManagerView.swift` | Preset list, editing, and reordering with macOS's own drag to reorder |
+| `Sources/ImperatorEQ/DropLanding.swift` | Glides a dropped preset into its place: gives the drag image the place's frame, through SwiftUI's private drop view (brandbook 7.18) |
 | `Sources/ImperatorEQ/AboutPanel.swift` | About panel |
 | `Sources/ImperatorEQ/AboutCheck.swift` | Brandbook gate for the About panel |
 | `docs/screenshot.png` | The panel, for this README |
@@ -299,7 +303,8 @@ on first launch, and again after each downloaded update.
 
 ## Third-party
 
-The app uses Apple frameworks only. Every icon, the menu bar glyph included, is drawn in code.
+The app uses Apple frameworks only. Its icons are Apple's SF Symbols, except the menu bar glyph
+and the plus, check and reset icons, which are drawn in code.
 
 ## License
 

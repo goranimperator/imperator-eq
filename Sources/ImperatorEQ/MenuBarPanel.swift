@@ -9,6 +9,7 @@ final class MenuBarPanel: NSPanel {
     private var clickMonitor: Any?
     private var localClickMonitor: Any?
     private var keyMonitor: Any?
+    private var resignObserver: NSObjectProtocol?
     private weak var anchor: NSStatusBarButton?
 
     /// Called when the panel closes itself, so the owner can keep the status
@@ -34,12 +35,18 @@ final class MenuBarPanel: NSPanel {
         // .popUpMenu it would drop the panel back under the Dock and the menu bar.
         isFloatingPanel = true
         level = .popUpMenu
-        hidesOnDeactivate = true
+        // Closed, not hidden, when the app goes to the back (resignObserver): a panel
+        // AppKit hid kept its monitors, and every click in every other app woke this
+        // one until the next click on the status item.
+        hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         backgroundColor = .clear
         isOpaque = false
         hasShadow = true
         isMovable = false
+        // No animation: macOS puts its own menu bar panels up and takes them down
+        // instantly, and a fade is what marks an app as not part of the system.
+        animationBehavior = .none
 
         container.material = .popover
         container.blendingMode = .behindWindow
@@ -90,9 +97,29 @@ final class MenuBarPanel: NSPanel {
     /// with the panel. A close(_:) with a default argument would be a second
     /// method beside NSWindow's, and a plain close() call would skip it.
     override func close() {
+        // A sheet left attached would be parked with the panel and come back on the
+        // next open, still waiting for an answer. Closing cancels it.
+        if let sheet = attachedSheet {
+            endSheet(sheet, returnCode: .cancel)
+        }
         stopMonitoring()
         super.close()
         onClose?()
+    }
+
+    /// Fits the panel to its content again, its top edge staying on the menu bar. For
+    /// an app that sets `contentHeight` and changes what it returns, an accordion
+    /// opening in a list it lays out itself, say: the hosting view resizes the panel
+    /// for content that measures itself, but not for a height the app computes.
+    func layoutChanged() {
+        guard isVisible else { return }
+        // Lays out a change made just before the call, so the height read is the new one.
+        host.layoutSubtreeIfNeeded()
+        let height = contentHeight?() ?? host.fittingSize.height
+        guard abs(height - contentLayoutRect.height) > 0.5 else { return }
+        let top = frame.maxY
+        setContentSize(NSSize(width: frame.width, height: height))
+        setFrameTopLeftPoint(NSPoint(x: frame.minX, y: top))
     }
 
     private func startMonitoring() {
@@ -100,7 +127,7 @@ final class MenuBarPanel: NSPanel {
         clickMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]
         ) { [weak self] _ in
-            // Hidden by AppKit when the app deactivated, or busy with a sheet.
+            // Closed already, or busy with a sheet.
             guard let self, self.isVisible, self.attachedSheet == nil else { return }
             guard self.shouldCloseOnOutsideClick() else { return }
             let pointer = NSEvent.mouseLocation
@@ -125,6 +152,10 @@ final class MenuBarPanel: NSPanel {
                   let window = event.window, window !== self,
                   window !== self.anchor?.window,
                   self.shouldCloseOnOutsideClick() else { return event }
+            // A click in a menu bar lands on one of this app's own status items, which
+            // can arrive in a window that is not the anchor's (the item on another
+            // display, say). The item's toggle decides, as above (Imperator HotCorners).
+            if Self.isMenuBarPoint(window.convertPoint(toScreen: event.locationInWindow)) { return event }
             self.close()
             return event
         }
@@ -136,15 +167,49 @@ final class MenuBarPanel: NSPanel {
             self.close()
             return nil
         }
+        // The app going to the back, by Cmd-Tab or a click the global monitor did not
+        // see, closes the panel, as the system's own panels close.
+        resignObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isVisible, self.attachedSheet == nil else { return }
+                // A click on the status item resigns the app before the item's action
+                // arrives: macOS 27 hosts status items in a scene of their own. The
+                // item's toggle closes the panel then, and closing here as well let that
+                // action find it closed and open it again. Only while the button is down:
+                // a Cmd-Tab with the pointer resting on the item still closes the panel.
+                if NSEvent.pressedMouseButtons & 1 != 0, let window = self.anchor?.window,
+                   window.frame.contains(NSEvent.mouseLocation) { return }
+                self.close()
+            }
+        }
     }
 
     private func stopMonitoring() {
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
         if let localClickMonitor { NSEvent.removeMonitor(localClickMonitor) }
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         clickMonitor = nil
         localClickMonitor = nil
         keyMonitor = nil
+        resignObserver = nil
+    }
+
+    /// Whether a screen point is in a screen's menu bar.
+    static func isMenuBarPoint(_ point: NSPoint) -> Bool {
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) else { return false }
+        return point.y > screen.frame.maxY - menuBarHeight(of: screen)
+    }
+
+    /// The menu bar's height on a screen. `NSStatusBar.thickness` is the short bar; on a
+    /// display with a notch the bar is as tall as the notch, and a click on the lower part
+    /// of an item would otherwise count as outside.
+    static func menuBarHeight(of screen: NSScreen) -> CGFloat {
+        max(NSStatusBar.system.thickness,
+            screen.frame.maxY - screen.visibleFrame.maxY,
+            screen.safeAreaInsets.top)
     }
 
     // A borderless panel refuses key status by default, which leaves the

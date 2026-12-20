@@ -13,6 +13,8 @@ struct PresetManagerView: View {
     @State private var editingPreset: EQPreset?
     /// Height of one row, measured off a rendered one, for the list's height cap.
     @State private var rowHeight: CGFloat = 28
+    /// Where each of your presets sits, so a dropped row glides into its place (`DropLanding`).
+    @State private var rowFrames = RowFrames<EQPreset.ID>()
 
     private static let rowSpacing: CGFloat = 4
     private static let visibleRows = 5
@@ -47,6 +49,7 @@ struct PresetManagerView: View {
                         VStack(spacing: Self.rowSpacing) {
                             ForEach(own) { preset in
                                 row(preset)
+                                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rowFrames.byID[preset.id] = $0 }
                                     .accessibilityAction(named: "Move Up") { move(preset, by: -1) }
                                     .accessibilityAction(named: "Move Down") { move(preset, by: 1) }
                             }
@@ -58,8 +61,18 @@ struct PresetManagerView: View {
                         .reorderContainer(for: EQPreset.self, isEnabled: own.count > 1) { difference in
                             var next = own
                             difference.apply(to: &next)
+                            // Also for a drop back into its own place: the row glides there.
+                            DropLanding.target = rowFrames.landing(of: difference.sources.first, in: next.map(\.id),
+                                                                   oldOrder: own.map(\.id))
                             guard next.map(\.id) != own.map(\.id) else { return }
                             store.reorderUserPresets(to: next.map(\.id))
+                        }
+                        .onDropSessionUpdated { session in
+                            switch session.phase {
+                            case .entering: DropLanding.prepare(); rowFrames.dragEntered()
+                            case .ended, .dataTransferCompleted: DropLanding.target = nil
+                            default: break
+                            }
                         }
                     }
                     .frame(height: min(listHeight, maxListHeight))

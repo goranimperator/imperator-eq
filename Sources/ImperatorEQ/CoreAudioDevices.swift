@@ -1,5 +1,6 @@
 import CoreAudio
 import Foundation
+import os
 
 /// Typed wrappers over the AudioObject property API, shared by the engine and
 /// the output device list.
@@ -8,7 +9,7 @@ import Foundation
 /// of them waits on a permission decision, and they are safe on the main
 /// thread. Anything that creates a tap, an aggregate device or an IOProc lives
 /// in `TapPipeline` and runs on the engine's own queue.
-enum CoreAudioDevices {
+nonisolated enum CoreAudioDevices {
     static let system = AudioObjectID(kAudioObjectSystemObject)
 
     static func address(_ selector: AudioObjectPropertySelector,
@@ -166,7 +167,7 @@ enum CoreAudioDevices {
 /// its context pointer, which stay the same, so this uses that one.
 ///
 /// Listens from `init` until `cancel()`, and keeps itself alive in between.
-final class PropertyListener: @unchecked Sendable {
+nonisolated final class PropertyListener: @unchecked Sendable {
     private let object: AudioObjectID
     private let addresses: [AudioObjectPropertyAddress]
     fileprivate let queue: DispatchQueue
@@ -200,7 +201,9 @@ final class PropertyListener: @unchecked Sendable {
     }
 }
 
-private let propertyListenerProc: AudioObjectPropertyListenerProc = { _, _, _, clientData in
+// The HAL calls this on its own notification thread, so it is `nonisolated` like
+// `PropertyListener`.
+private nonisolated let propertyListenerProc: AudioObjectPropertyListenerProc = { _, _, _, clientData in
     guard let clientData else { return noErr }
     let listener = Unmanaged<PropertyListener>.fromOpaque(clientData).takeUnretainedValue()
     listener.queue.async(execute: listener.handler)
