@@ -1,5 +1,4 @@
 import SwiftUI
-import ServiceManagement
 
 struct PopoverContentView: View {
     @EnvironmentObject var store: EQStore
@@ -26,7 +25,9 @@ struct PopoverContentView: View {
                 PresetManagerView()
                 updatePresetBanner
             }
-            .padding(16)
+            // Brandbook 4.1: every band is 16pt at the sides and 12pt above and below.
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             // With the switch off, everything between the header and the footer
             // fades as one, at one level. It all stays usable, so the sound can
             // be set up before the EQ is turned on.
@@ -34,7 +35,6 @@ struct PopoverContentView: View {
             // A line between the last section of the body and the update rows,
             // as there is between every other band of the panel.
             Divider()
-            AppUpdateRow()
             UpdatesAccordion()
             Divider()
             footerView
@@ -68,6 +68,9 @@ struct PopoverContentView: View {
             Image(nsImage: PopoverContentView.headerIcon)
                 .renderingMode(.template)
                 .foregroundStyle(.primary)
+                // Brandbook 9.1: placed as drawn. The 16pt image carries 0.5pt of
+                // empty margin on each side, measured on 2026-12-20.
+                .padding(.horizontal, -0.5)
 
             Text("Imperator EQ")
                 .font(.headline)
@@ -88,8 +91,10 @@ struct PopoverContentView: View {
             Toggle("", isOn: $store.isEnabled)
                 .brandSwitch(anchor: .trailing)
         }
+        // The switch keeps a 24pt layout height; the row is held to 16 (7.2).
+        .frame(height: 16)
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
     }
 
     /// Shown only when the switch is on but the EQ is not processing, so the
@@ -97,9 +102,8 @@ struct PopoverContentView: View {
     /// while starting: that takes a fraction of a second.
     ///
     /// Text is `.primary` and `.secondary`, not brand red: red measures 1.73:1
-    /// on this panel, below the 4.5:1 caption text needs. The action is a
-    /// system bordered button, the brandbook 7.11 action, because a resting
-    /// HoverButton measures 3.35:1.
+    /// on this panel, below the 4.5:1 caption text needs. The action is a grey
+    /// filled button, the unselected look of 7.20.
     @ViewBuilder
     private var engineNotice: some View {
         switch engine.state {
@@ -136,9 +140,7 @@ struct PopoverContentView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if opensSettings {
-                Button("Open Privacy Settings") { engine.openAccessSettings() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                ActionButton(title: "Open Privacy Settings") { engine.openAccessSettings() }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -168,16 +170,16 @@ struct PopoverContentView: View {
     @ViewBuilder
     private var updatePresetBanner: some View {
         if !store.presetsExpanded, let preset = store.activePreset, !preset.isDefault, store.differs(from: preset) {
-            HStack(spacing: 8) {
-                PanelButton(title: "Update preset", isSelected: true, isToggle: false, icon: PanelIcons.check) {
+            HStack(spacing: 6) {
+                PresetBarButton(title: "Update preset", isPrimary: true, icon: Image(nsImage: PanelIcons.check)) {
                     store.updatePreset(preset)
                 }
                 .help("Save the current sound into \(preset.name)")
-                PanelButton(title: "New preset", isSelected: false, isToggle: false, icon: PanelIcons.plus) {
+                PresetBarButton(title: "New preset", icon: Image(nsImage: PanelIcons.plus)) {
                     showNewPresetSheet = true
                 }
                 .help("Save the current sound as a new preset")
-                PanelButton(title: "Reset preset", isSelected: false, isToggle: false, icon: PanelIcons.reset) {
+                PresetBarButton(title: "Reset preset", icon: Image(nsImage: PanelIcons.reset)) {
                     store.revertToActivePreset()
                 }
                 .help("Go back to \(preset.name) as saved")
@@ -185,11 +187,11 @@ struct PopoverContentView: View {
         }
     }
 
-    /// Stereo or mono, two half-width buttons and no heading.
+    /// Stereo or mono: the book's choice buttons (7.20), no heading.
     private var channelModeSection: some View {
-        HStack(spacing: 8) {
-            PanelButton(title: "Stereo", isSelected: !store.isMono) { store.isMono = false }
-            PanelButton(title: "Mono", isSelected: store.isMono) { store.isMono = true }
+        SegmentRow {
+            SegmentButton(label: "Stereo", selected: !store.isMono) { store.isMono = false }
+            SegmentButton(label: "Mono", selected: store.isMono) { store.isMono = true }
         }
     }
 
@@ -233,62 +235,33 @@ struct PopoverContentView: View {
         }
     }
 
+    /// Brandbook 9.2: Open at Login at the left, the actions at the right.
     private var footerView: some View {
-        HStack(spacing: 12) {
+        HStack {
             LaunchAtLoginToggle()
 
             Spacer()
 
             // The panel sits at the pop-up menu level, above ordinary windows,
             // so it closes first or the About panel would open behind it.
-            HoverButton {
+            Button {
                 dismissAction()
                 AboutPanel.show()
             } label: {
                 Text("About")
                     .font(.caption)
             }
+            .buttonStyle(PressedButtonStyle())
             .help("About Imperator EQ")
 
-            HoverButton(action: quitAction) {
+            Button(action: quitAction) {
                 Text("Quit")
                     .font(.caption)
             }
+            .buttonStyle(PressedButtonStyle())
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-    }
-}
-
-/// A newer release of the app itself, from `UpdateChecker`; not the preset
-/// update bar. It sits outside the body that fades with the switch off, so it
-/// reads at full strength either way, and opens the release page: installing
-/// stays manual.
-struct AppUpdateRow: View {
-    var body: some View {
-        if let update = UpdateChecker.shared.available {
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    Image(systemName: "arrow.down.circle.fill")
-                        .font(.system(size: 16))
-                        .foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Version \(update.version) is out")
-                            .font(.system(size: 12, weight: .medium))
-                        Text("You have \(UpdateChecker.currentVersion)")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button("Download") { UpdateChecker.open(update.page) }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                Divider()
-            }
-        }
+        .padding(.vertical, 12)
     }
 }
 
@@ -296,7 +269,7 @@ struct AppUpdateRow: View {
 /// panel above the footer divider (brandbook 7.4: a menu bar app with no settings
 /// window). Collapsed, since the version number and the daily-check switch are not
 /// what the panel was opened for; it opens itself the first time an update appears,
-/// because this is where the row shows for a user who has denied notifications.
+/// because this is where the update shows for a user who has denied notifications.
 ///
 /// No animation, on purpose: the panel resizes its window at once, so an animated
 /// reveal would leave it standing open around an empty gap.
@@ -304,8 +277,6 @@ struct UpdatesAccordion: View {
     @AppStorage(UpdateChecker.enabledKey) private var checkForUpdates = true
     @State private var isExpanded = false
     @State private var autoExpanded = false
-
-    private var updateWaiting: Bool { UpdateChecker.shared.available != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -328,13 +299,16 @@ struct UpdatesAccordion: View {
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 16)
-            .padding(.top, 12.5)
-            .padding(.bottom, isExpanded ? 0 : 12.5)
+            .padding(.top, 12)
+            .padding(.bottom, isExpanded ? 0 : 12)
+            .accessibilityLabel("Updates")
+            .accessibilityValue(isExpanded ? "expanded" : "collapsed")
 
             if isExpanded {
                 updateRows
+                    .padding(.horizontal, 16)
                     .padding(.top, 12)
-                    .padding(.bottom, 13)
+                    .padding(.bottom, 12)
             }
         }
         .transaction { $0.animation = nil }
@@ -345,16 +319,17 @@ struct UpdatesAccordion: View {
     /// Opens the accordion the first time an update is waiting, once per launch,
     /// so someone who closes it again is not fought on every status change.
     private func expandOnce() {
-        guard updateWaiting, !autoExpanded else { return }
+        guard UpdateChecker.shared.available != nil, !autoExpanded else { return }
         autoExpanded = true
         isExpanded = true
     }
 
-    /// The switch on one row; the last result and Check Now, which runs even with
-    /// the switch off because it is asked for, on the next.
+    /// The switch on one row; the last result, Download when there is a newer
+    /// release, and Check Now, which runs even with the switch off because it is
+    /// asked for, on the next. Installing stays manual: Download opens the page.
     private var updateRows: some View {
         VStack(spacing: 6) {
-            HStack(spacing: 6) {
+            HStack {
                 Text("Check for updates")
                     .font(.caption)
                 Spacer()
@@ -364,24 +339,28 @@ struct UpdatesAccordion: View {
                         if on { UpdateChecker.shared.checkIfDue() }
                     }
             }
+            // The switch keeps a 24pt layout height; the row is held to 16 (7.2).
+            .frame(height: 16)
+
             HStack(spacing: 8) {
                 Text(status)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(UpdateChecker.shared.available == nil ? Color.secondary : Color.primary)
                     .lineLimit(1)
                 Spacer()
                 if let update = UpdateChecker.shared.available {
-                    HoverButton(action: { UpdateChecker.open(update.page) }) {
+                    Button(action: { UpdateChecker.open(update.page) }) {
                         Text("Download").font(.caption)
                     }
+                    .buttonStyle(PressedButtonStyle())
                 }
-                HoverButton(action: { Task { await UpdateChecker.shared.check() } }) {
+                Button(action: { Task { await UpdateChecker.shared.check() } }) {
                     Text("Check Now").font(.caption)
                 }
+                .buttonStyle(PressedButtonStyle())
                 .disabled(UpdateChecker.shared.status == .checking)
             }
         }
-        .padding(.horizontal, 16)
     }
 
     /// The last result. A 340 pt row does not name both versions, so no "you have".
@@ -397,104 +376,50 @@ struct UpdatesAccordion: View {
     }
 }
 
-struct LaunchAtLoginToggle: View {
-    @State private var isEnabled = LaunchAtLoginToggle.isRegistered
-
-    /// On, or on and waiting for the user to approve it in Login Items: either way
-    /// the app is registered, and turning the switch off has to unregister it.
-    private static var isRegistered: Bool {
-        let status = SMAppService.mainApp.status
-        return status == .enabled || status == .requiresApproval
-    }
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Text("Open at Login")
-                .font(.caption)
-                .foregroundStyle(.primary)
-            Toggle("", isOn: $isEnabled)
-                .brandSwitch()
-                .onChange(of: isEnabled) { _, newValue in
-                    // A change made here, not one read back from the system below.
-                    guard newValue != Self.isRegistered else { return }
-                    do {
-                        if newValue {
-                            try SMAppService.mainApp.register()
-                        } else {
-                            try SMAppService.mainApp.unregister()
-                        }
-                    } catch {
-                        isEnabled = Self.isRegistered
-                    }
-                }
-        }
-        .hoverDimmed()
-        // Login Items can change in System Settings while the app runs, and the
-        // panel is built once: read the state again each time it comes up.
-        .onAppear(perform: refresh)
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in refresh() }
-    }
-
-    private func refresh() {
-        let current = Self.isRegistered
-        if isEnabled != current { isEnabled = current }
-    }
-}
-
-struct HoverButton<Label: View>: View {
-    let action: () -> Void
-    @ViewBuilder let label: () -> Label
-
-    var body: some View {
-        Button(action: action) {
-            label()
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.primary)
-        .hoverDimmed()
-    }
-}
-
 // MARK: - Shared pieces of the panel
 
-/// A full-width button of the panel: the Stereo/Mono halves and the three parts
-/// of the update bar. Selected is filled brand red with white text (7.96:1 on
-/// #A01818); otherwise a faint fill with secondary text. The update bar's buttons
-/// are no toggles (`isToggle` false), so VoiceOver hears no "selected".
-struct PanelButton: View {
+/// One of the three equal buttons of the update bar. A filled button of the book
+/// (3.2, 7.1): 12pt semibold, brand red with white text for Update preset, the grey
+/// of an unselected 7.20 choice for the others. No hover; the grey darkens only
+/// while it is pressed. An icon sits before the title.
+struct PresetBarButton: View {
     let title: String
-    let isSelected: Bool
-    var isToggle = true
-    /// A `PanelIcons` icon before the title.
-    var icon: NSImage?
+    var isPrimary = false
+    let icon: Image
     let action: () -> Void
-    @State private var isHovered = false
 
     var body: some View {
         Button(action: action) {
-            // 3 pt to the icon: at 4, Update preset in semibold needs 85.6 pt and a
-            // third of the update bar leaves 85.3 inside the padding.
             HStack(spacing: 3) {
-                if let icon { PanelIcon(icon) }
+                icon
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 10, height: 10)
                 Text(title)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
-            .font(.caption.weight(isSelected ? .semibold : .regular))
-            .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
-            // Buttons in a row share it equally; 6 pt on every side is the least
-            // each keeps around its content.
-            .padding(6)
+            .font(.system(size: 12, weight: .semibold))
             .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(isSelected ? AppColors.brand
-                          : Color.white.opacity(isHovered ? 0.1 : 0.06))
-            )
-            .contentShape(Rectangle())
+            .padding(.vertical, 6)
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .accessibilityAddTraits(isToggle && isSelected ? .isSelected : [])
+        .buttonStyle(BarFillStyle(isPrimary: isPrimary))
+    }
+}
+
+private struct BarFillStyle: ButtonStyle {
+    let isPrimary: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        let fill: Color = isPrimary
+            ? AppColors.brand
+            : Color.white.opacity(configuration.isPressed ? 0.20 : 0.10)
+        configuration.label
+            .foregroundStyle(isPrimary ? Color.white : Color.primary)
+            .opacity(isPrimary && configuration.isPressed ? 0.7 : 1.0)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(fill))
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }
 
@@ -503,27 +428,17 @@ struct ResetButton: View {
     let action: () -> Void
 
     var body: some View {
-        HoverButton(action: action) {
+        Button(action: action) {
             HStack(spacing: 4) {
-                PanelIcon(PanelIcons.reset)
+                Image(nsImage: PanelIcons.reset)
+                    .renderingMode(.template)
+                    .resizable()
+                    .frame(width: 10, height: 10)
                 Text("Reset")
                     .font(.caption)
             }
         }
-    }
-}
-
-/// A `PanelIcons` icon beside caption text, in the text's colour.
-struct PanelIcon: View {
-    let image: NSImage
-
-    init(_ image: NSImage) { self.image = image }
-
-    var body: some View {
-        Image(nsImage: image)
-            .renderingMode(.template)
-            .resizable()
-            .frame(width: 10, height: 10)
+        .buttonStyle(PressedButtonStyle())
     }
 }
 
@@ -575,28 +490,18 @@ struct CollapsibleHeader: View {
     }
 }
 
-/// The radio mark of an output or preset row, the same as the radio buttons in
-/// the other Imperator apps (FinderTerminal): a ring with a brand red dot in it
-/// when active, an empty `.secondary` ring otherwise.
+/// The radio mark of a preset row (brandbook 7.5): a ring with a brand red dot in it
+/// when active, an empty `.secondary` ring otherwise, 13pt like the name beside it.
 struct ActiveDot: View {
     let isActive: Bool
 
     var body: some View {
         Image(systemName: isActive ? "largecircle.fill.circle" : "circle")
-            .font(.system(size: 11))
+            .font(.system(size: 13))
             .foregroundStyle(isActive ? AppColors.brand : Color.secondary)
-    }
-}
-
-/// Full opacity under the pointer, 45% at rest.
-private struct HoverDimmed: ViewModifier {
-    @State private var isHovered = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(isHovered ? 1.0 : 0.45)
-            .animation(.easeInOut(duration: 0.2), value: isHovered)
-            .onHover { isHovered = $0 }
+            // One fixed box for both symbols, 15pt at 13pt, measured on
+            // 2026-12-20, so the name beside it never moves.
+            .frame(width: 15, height: 15)
     }
 }
 
@@ -614,18 +519,12 @@ extension View {
             .labelsHidden()
     }
 
-    func hoverDimmed() -> some View {
-        modifier(HoverDimmed())
-    }
-
-    /// A row in the output or preset list: its padding and a tap anywhere on it.
-    /// No hover wash: the radio rows stay flat under the pointer. `isHovered` is
-    /// still tracked, because the preset rows slide their tools in on it.
-    func listRow(isHovered: Binding<Bool>, onTap: @escaping () -> Void) -> some View {
+    /// A row in the output or preset list: its padding and a click anywhere on it.
+    /// No hover state: rows stay flat under the pointer (brandbook 7.5).
+    func listRow(onTap: @escaping () -> Void) -> some View {
         padding(.horizontal, 8)
             .padding(.vertical, 6)
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
-            .onHover { isHovered.wrappedValue = $0 }
     }
 }

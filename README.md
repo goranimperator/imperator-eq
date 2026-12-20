@@ -8,12 +8,12 @@ macOS has no built-in EQ for system output. Imperator EQ adds one: it takes the 
 to your current output, runs it through an equaliser, and plays the result on that same output.
 It needs no driver and no per-app setup.
 
-Requires macOS 27 or later on Apple silicon. Built and tested on macOS 27.3.
+Requires macOS 27.3 or later on Apple silicon. Built and tested on macOS 27.3.
 
 Install at your own risk. The app is not notarized and carries no Apple Developer signature,
 so macOS cannot vouch for it. It is provided as is, with no warranty, under the MIT license.
 
-<p align="center"><img src="docs/screenshot.png" width="340" alt="The Imperator EQ panel: ACTIVATE, ten EQ bands, seven CONTROLS knobs, balance, Stereo and Mono, and the preset list"></p>
+<p align="center"><img src="docs/screenshot.png" width="340" alt="The Imperator EQ panel: ACTIVATE, the output device, ten EQ bands, seven CONTROLS knobs, balance, Stereo and Mono, and the preset list"></p>
 
 ## What it does
 
@@ -26,9 +26,9 @@ so macOS cannot vouch for it. It is provided as is, with no warranty, under the 
   up, like an amp's Presence control: brighter and more bite, or softer)
 - Left/right balance, and a Stereo/Mono choice above the presets (mono plays the average of
   both channels on both sides, for one earbud or hard-panned tracks)
-- Named presets you can save, rename, reorder and delete. Drag one by the grip at its left
-  and the others slide out of the way, as in Imperator MenuBar Folders and DockFolders; the
-  built-in presets stay where they are. The list shows five rows and scrolls past that. The active one is named next to PRESETS, even with the list closed. A preset keeps the bands, the
+- Named presets you can save, rename, reorder and delete. Yours sit at the top of the list,
+  the built-in presets below them. Drag one of yours by the grip at its left: it lifts and the
+  others slide out of its way, with macOS's own drag to reorder. The list shows five rows and scrolls past that. The active one is named next to PRESETS, even with the list closed. A preset keeps the bands, the
   knobs, balance and Stereo/Mono. When the sound moves away from the active preset, a red
   **Update** pill appears on its row. With PRESETS closed, three buttons at the bottom of the
   panel take over: **Update preset** saves into it, **New preset** saves the sound as a new
@@ -100,7 +100,7 @@ Drag the band sliders to shape the sound, or pick a preset; the sound changes wh
 drag. **Reset** returns every band to flat, and the one in CONTROLS puts every knob back at 0
 and centres balance. The CONTROLS knobs turn like Logic Pro's: press
 and drag up or down, hold Shift for finer steps, and Option-click or double-click a knob to
-put it back at 0. Pointing at a knob shows its value. The balance slider sits under the
+put it back at 0. Turning a knob shows its value. The balance slider sits under the
 knobs, with L and R at its ends; it snaps to the middle. Stereo is the default; a preset
 saved in mono switches to mono when you pick it.
 
@@ -131,10 +131,10 @@ but not your presets.
 ## The menu bar panel
 
 The panel is drawn by the app, not by `NSPopover`. macOS 27 draws its own menu bar panels as
-plain rounded rectangles with no arrow and no open or close animation, and `NSPopover` draws
-neither that shape nor that corner and offers no way to set one. The measurements behind the
-corner radius, and the reason the constant is not the number it draws, are written down in
-`Sources/ImperatorEQ/MenuBarPanel.swift`.
+plain rounded rectangles with no arrow and no open or close animation, set on the menu bar's
+bottom edge, and `NSPopover` draws neither that shape nor that corner and offers no way to set
+one. The panel is the Imperator brandbook's own class, with the 16.75pt continuous corner of
+macOS 27.3's menu bar panels; the measurements are in the brandbook (sections 6.1 and 13).
 
 ## How it works
 
@@ -180,7 +180,7 @@ make install
 
 That runs an arm64 release build, assembles `build/Imperator EQ.app`, signs it, and copies it to
 `/Applications`. `make build` stops before the copy, `make dist VERSION=x.y.z` writes the zip
-into `dist/`, and `bash build.sh` still works as the older entry point. Signing is not optional: Gatekeeper blocks an unsigned bundle.
+into `dist/`. Signing is not optional: Gatekeeper blocks an unsigned bundle.
 
 `swift build` on its own produces the binary without the app bundle, which is enough for
 checking that the code compiles but not for running the app.
@@ -188,7 +188,7 @@ checking that the code compiles but not for running the app.
 Two things the build does that are easy to miss:
 
 - It stamps the binary with the current SDK through `-Xlinker -platform_version` while keeping
-  the deployment target at macOS 27.0. AppKit picks which generation of controls to draw from
+  the deployment target at macOS 27.3. AppKit picks which generation of controls to draw from
   that stamp, so the app draws the controls of the SDK it was built with.
 - It signs with the stable `Imperator Dev` certificate rather than ad-hoc. An ad-hoc signature's
   designated requirement is the code hash, which changes on every build, so macOS would treat
@@ -226,7 +226,10 @@ There are no tests and no linter.
 
 ## Release
 
-Commit everything first, then run `make release VERSION=x.y.z`. It sets
+Write the release notes in `release-notes.md` and commit everything first. Then run
+`make release VERSION=x.y.z`, the release part every
+Imperator app shares (`imperator.mk`). It refuses a dirty tree, an untracked file in `Sources`
+or `Resources`, a version that is not newer than the last tag, and a tag that exists. It sets
 `CFBundleShortVersionString` and `CFBundleVersion` (commit count plus the release commit),
 builds, zips, commits, tags, pushes and publishes the GitHub release:
 
@@ -251,19 +254,26 @@ Check the zip people download rather than the bundle in the repo: unzip it and r
 | `Sources/ImperatorEQ/CoreAudioDevices.swift` | Property helpers for devices, streams and the default output, and a property listener that can be removed |
 | `Sources/ImperatorEQ/EngineCheck.swift` | The `--engine-check` self-check |
 | `Sources/ImperatorEQ/EQStore.swift` | UI state and persistence to Application Support |
-| `Sources/ImperatorEQ/PopoverContentView.swift` | Panel layout, footer, launch-at-login toggle, and the pieces the sections share |
+| `Sources/ImperatorEQ/PopoverContentView.swift` | Panel layout, the update bar, the UPDATES accordion, footer, and the pieces the sections share |
+| `Sources/ImperatorEQ/LaunchAtLogin.swift` | The one Open at Login value and the footer's switch |
+| `Sources/ImperatorEQ/PressedButtonStyle.swift` | The plain button: no hover, 0.7 only while pressed |
+| `Sources/ImperatorEQ/SegmentButton.swift` | The Stereo/Mono choice buttons |
+| `Sources/ImperatorEQ/ActionButton.swift` | The grey filled button of the permission notice |
+| `Sources/ImperatorEQ/DragGrip.swift` | The grip on a preset you can drag |
 | `Sources/ImperatorEQ/EQBandsView.swift` | The band sliders |
 | `Sources/ImperatorEQ/KnobView.swift` | The rotary knobs in the CONTROLS section |
 | `Sources/ImperatorEQ/ToneCheck.swift` | The `--tone-check` self-check for the knobs |
 | `Sources/ImperatorEQ/EQSlider.swift` | The slider control |
-| `Sources/ImperatorEQ/OutputDeviceView.swift` | Output device picker |
-| `Sources/ImperatorEQ/PresetManagerView.swift` | Preset list and editing |
+| `Sources/ImperatorEQ/OutputDeviceView.swift` | Output device picker: one row per output, the chosen one switched on |
+| `Sources/ImperatorEQ/PresetManagerView.swift` | Preset list, editing, and reordering with macOS's own drag to reorder |
 | `Sources/ImperatorEQ/AboutPanel.swift` | About panel |
 | `Sources/ImperatorEQ/AboutCheck.swift` | Brandbook gate for the About panel |
 | `docs/screenshot.png` | The panel, for this README |
 | `Sources/ImperatorEQ/Theme.swift` | `AppColors`, the Imperator palette |
 | `Sources/ImperatorEQ/PanelIcons.swift` | The plus, check and reset icons, drawn in code |
 | `Sources/ImperatorEQ/UpdateChecker.swift` | The daily check for a newer release on GitHub |
+| `imperator.mk` | The release part every Imperator app shares, generated from the brandbook |
+| `release-notes.md` | The notes for the next GitHub release |
 
 ## Known limits
 

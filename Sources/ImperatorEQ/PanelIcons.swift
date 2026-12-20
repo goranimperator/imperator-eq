@@ -16,21 +16,25 @@ enum PanelIcons {
         path.line(to: NSPoint(x: 19.5, y: 17.5))
     }
 
-    /// An open circle, a gap at the lower left, and an arrowhead at the upper
-    /// end where it turns back counter-clockwise.
+    /// A circle that runs counter-clockwise from 9 o'clock almost all the way round,
+    /// a short straight tail along its tangent, and a right-angle arrowhead whose two
+    /// arms flank that tail. The arms point up and right, 90 degrees apart, with the
+    /// tail coming in between them at 45, so neither arm touches the circle. An
+    /// arrowhead set straight on the curve instead ran its inner arm into the circle's
+    /// stroke (Goran, 2026-12-20).
     static let reset = make { path in
         let centre = NSPoint(x: 12, y: 12)
-        let radius: CGFloat = 7.5
-        path.appendArc(withCenter: centre, radius: radius, startAngle: -135, endAngle: 120)
-        let tip = NSPoint(x: centre.x + radius * cos(120 * .pi / 180),
-                          y: centre.y + radius * sin(120 * .pi / 180))
-        // The arc runs counter-clockwise, so at 120 degrees it heads down-left.
-        let heading: CGFloat = (120 + 90) * .pi / 180
-        for turn in [CGFloat.pi * 0.75, -CGFloat.pi * 0.75] {
-            let angle = heading + turn
-            path.move(to: tip)
-            path.line(to: NSPoint(x: tip.x + 4.5 * cos(angle), y: tip.y + 4.5 * sin(angle)))
-        }
+        let radius: CGFloat = 9
+        // From 9 o'clock counter-clockwise round to half past ten: 315 degrees.
+        path.appendArc(withCenter: centre, radius: radius, startAngle: 180, endAngle: 135, clockwise: false)
+        // On to the tip along the tangent at half past ten, which heads down-left.
+        let end = path.currentPoint
+        let step: CGFloat = 4 / CGFloat(2).squareRoot()
+        let tip = NSPoint(x: end.x - step, y: end.y - step)
+        path.line(to: tip)
+        path.move(to: NSPoint(x: tip.x, y: tip.y + 5))
+        path.line(to: tip)
+        path.line(to: NSPoint(x: tip.x + 5, y: tip.y))
     }
 
     private static func make(_ draw: @escaping (NSBezierPath) -> Void) -> NSImage {

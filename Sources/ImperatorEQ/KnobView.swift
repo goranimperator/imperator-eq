@@ -38,7 +38,6 @@ struct KnobView: View {
     }
 
     @GestureState private var dragOrigin: DragOrigin?
-    @State private var isHovered = false
 
     /// 270 degrees of travel, from 7:30 round to 4:30, in screen angles
     /// (clockwise from 3 o'clock).
@@ -56,15 +55,16 @@ struct KnobView: View {
                 .contentShape(Circle())
                 .gesture(drag)
                 .simultaneousGesture(TapGesture(count: 2).onEnded { setValue(0) })
-                .onHover { isHovered = $0 }
 
-            // The value replaces the name while the knob is touched or pointed at.
-            // 9 pt, so Presence fits its 44 pt column.
-            Text(isHovered || dragOrigin != nil ? formatted : name)
-                .font(.system(size: 9))
-                .foregroundStyle(isHovered || dragOrigin != nil ? .primary : .secondary)
+            // The value replaces the name while the knob is turned; nothing changes
+            // under the pointer (brandbook 7.5). 10pt, the book's small label (3.2):
+            // Presence measures 44.8pt there, so it may shrink to fit its 44pt column.
+            Text(dragOrigin != nil ? formatted : name)
+                .font(.system(size: 10))
+                .foregroundStyle(dragOrigin != nil ? .primary : .secondary)
                 .monospacedDigit()
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement()

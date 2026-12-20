@@ -76,8 +76,9 @@ struct EQBandColumn: View {
             )
 
             Text(band.frequency)
-                .font(.system(size: 9))
-                .foregroundStyle(.tertiary)
+                // Brandbook 3.2: the small label. 16k, the widest, is 16.8pt of 30.
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
                 .frame(height: 16)
         }
         .frame(width: width)

@@ -1,63 +1,27 @@
 import AppKit
 import SwiftUI
 
-/// The menu bar panel, drawn by the app rather than by `NSPopover`.
-///
-/// `NSPopover` draws its own frame and gives no way to set the radius, and
-/// neither of the two frames it draws is the one macOS uses in the menu bar. On
-/// macOS 27 a binary stamped `sdk 27.0` gets a 26.25 pt squircle, and one
-/// stamped `sdk 14.0` gets a 9.5 pt circular corner. The system's own menu bar
-/// panel is neither: Control Centre's Wi-Fi panel, captured with
-/// `screencapture -o -l` and fitted on its bottom corner, measures 17.50 pt at
-/// 309 x 290 drawn points. A plain titled window measures 17.25 by the same
-/// method, so a menu bar panel is a window corner rather than a popover one.
-///
-/// Drawing the surface here is the only way to land on that number.
 final class MenuBarPanel: NSPanel {
-    /// Set so the panel *draws* the corner macOS draws.
-    ///
-    /// The target is Control Centre's Wi-Fi panel on macOS 27: captured with
-    /// `screencapture -o -l` and fitted on its bottom corner, it measures 35.0
-    /// device pixels, 17.50 pt, rms 0.38. A plain titled window measures 17.25
-    /// by the same method, so a menu bar panel is a window corner rather than a
-    /// popover one: `NSPopover` draws 26.25 pt from a binary stamped
-    /// `sdk 27.0` and 9.5 pt from one stamped `sdk 14.0`, and neither is this.
-    ///
-    /// 18.25 rather than 17.5 because `NSVisualEffectView` blends its edge, so
-    /// the drawn corner measures about 0.75 pt tighter than the radius asked
-    /// for. Measured both ways on this app's own panel: at 17.5 it drew 16.75,
-    /// at 18.25 it draws 17.50, which is the Wi-Fi panel exactly.
-    ///
-    /// Circular, not `.continuous`. The Wi-Fi panel fits a circle at n=2.2.
-    static let cornerRadius: CGFloat = 18.25
-    /// Gap between the menu bar and the panel's top edge.
-    private static let menuBarGap: CGFloat = 2
+    static let cornerRadius: CGFloat = 16.75   // macOS 27.3's own menu bar panels (6.1)
 
     private let host: NSHostingView<AnyView>
     private let container = NSVisualEffectView()
     private var clickMonitor: Any?
+    private var localClickMonitor: Any?
     private var keyMonitor: Any?
-    /// The menu bar button this panel hangs off, so a click on it is left to the
-    /// button's own action instead of being treated as a click outside.
     private weak var anchor: NSStatusBarButton?
-    /// Called when the panel closes itself, so the owner can drop its reference
-    /// to the monitors and keep the menu bar button's pressed state honest.
+
+    /// Called when the panel closes itself, so the owner can keep the status
+    /// item's pressed state honest.
     var onClose: (() -> Void)?
 
-    /// The height the panel opens at, when the app computes it itself.
-    ///
-    /// SwiftUI's fitting size is right for most content and a point short for
-    /// some: a list whose rows are laid out by hand knows its own height, and a
-    /// panel that opens a point short opens clipped. Left unset, the fitting
-    /// size decides.
+    /// The height the panel opens at, when the app computes it itself. A list
+    /// whose rows are laid out by hand knows its own height, and SwiftUI's
+    /// fitting size can be a point short, which opens the panel clipped.
     var contentHeight: (() -> CGFloat)?
 
-    /// Asked before an outside click closes the panel.
-    ///
-    /// A panel that owns a window of its own has to be able to say so. The
-    /// clock's colour wheel is an `NSColorPanel`, a separate window: every
-    /// click in it is a click outside this panel, and closing on it would leave
-    /// the wheel pointing at a dead binding and drop the colour.
+    /// Asked before an outside click closes the panel. An app that owns a
+    /// second window (an NSColorPanel, say) has to be able to say so.
     var shouldCloseOnOutsideClick: () -> Bool = { true }
 
     init<Content: View>(content: Content, width: CGFloat) {
@@ -66,12 +30,8 @@ final class MenuBarPanel: NSPanel {
                    styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: true)
 
-        // Brandbook 20.3, minus the always-on-top behaviour: this panel is
-        // transient, so it closes on the first click elsewhere rather than
-        // living above other apps.
-        // isFloatingPanel sets the level itself, so it goes first. After
-        // .popUpMenu it would drop the panel back to the floating level, under
-        // the Dock and the menu bar.
+        // isFloatingPanel sets the level itself, so it goes first: after
+        // .popUpMenu it would drop the panel back under the Dock and the menu bar.
         isFloatingPanel = true
         level = .popUpMenu
         hidesOnDeactivate = true
@@ -81,21 +41,12 @@ final class MenuBarPanel: NSPanel {
         hasShadow = true
         isMovable = false
 
-        // The surface is the system's own popover material, not a colour copied
-        // out of a screenshot: `NSVisualEffectView` with `.popover` blends what
-        // is behind the panel exactly the way AppKit does for a real one, and it
-        // tracks appearance and accessibility settings for free. The SwiftUI
-        // content then lays brandbook 6.1's `.black.opacity(0.15)` over it.
         container.material = .popover
         container.blendingMode = .behindWindow
         container.state = .active
         container.wantsLayer = true
-        // No arrow, and therefore no mask path to build: macOS 27 does not put
-        // one on its own menu bar panels. Control Centre's Wi-Fi panel is a
-        // plain rounded rectangle under the item, so this is a layer corner on
-        // the effect view and nothing more.
         container.layer?.cornerRadius = Self.cornerRadius
-        container.layer?.cornerCurve = .circular
+        container.layer?.cornerCurve = .continuous
         container.layer?.masksToBounds = true
 
         host.translatesAutoresizingMaskIntoConstraints = false
@@ -111,7 +62,6 @@ final class MenuBarPanel: NSPanel {
 
     var isShown: Bool { isVisible }
 
-    /// Show under the menu bar button, centred on it.
     func show(from button: NSStatusBarButton) {
         guard let buttonWindow = button.window else { return }
         anchor = button
@@ -122,24 +72,23 @@ final class MenuBarPanel: NSPanel {
         let buttonFrame = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
         let screen = buttonWindow.screen ?? NSScreen.main
         var x = buttonFrame.midX - frame.width / 2
-        // Keep the whole panel on screen when the item sits near an edge, the
-        // way the system's own panels slide rather than hang off.
+        // Keep the panel on screen when the item sits near an edge, the way the
+        // system's own panels slide rather than hang off.
         if let visible = screen?.visibleFrame {
             x = min(max(x, visible.minX + 8), visible.maxX - frame.width - 8)
         }
-        setFrameTopLeftPoint(NSPoint(x: x, y: buttonFrame.minY - Self.menuBarGap))
+        // The top edge sits on the menu bar's bottom edge, where macOS 27's own panels
+        // sit. The status item's window is the full height of the bar; the button in it
+        // is shorter, and a panel placed under the button rose 2 pt into the bar.
+        setFrameTopLeftPoint(NSPoint(x: x, y: buttonWindow.frame.minY))
 
-        // No animation, on purpose. macOS 27 puts its own menu bar panels up
-        // and takes them down instantly: Control Centre's Wi-Fi panel appears
-        // fully formed under the item. A fade or a scale here would be the one
-        // thing marking these apps as not part of the system.
         orderFrontRegardless()
         startMonitoring()
     }
 
-    /// An override, so every `close()` in the app lands here and the monitors
-    /// go with the panel. A `close(_:)` with a default argument would be a
-    /// second method beside NSWindow's, and a plain `close()` call skips it.
+    /// An override, so every close() in the app lands here and the monitors go
+    /// with the panel. A close(_:) with a default argument would be a second
+    /// method beside NSWindow's, and a plain close() call would skip it.
     override func close() {
         stopMonitoring()
         super.close()
@@ -151,26 +100,37 @@ final class MenuBarPanel: NSPanel {
         clickMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]
         ) { [weak self] _ in
-            // Hidden by AppKit when the app deactivated, or busy with a sheet
-            // that has to be answered first.
+            // Hidden by AppKit when the app deactivated, or busy with a sheet.
             guard let self, self.isVisible, self.attachedSheet == nil else { return }
             guard self.shouldCloseOnOutsideClick() else { return }
             let pointer = NSEvent.mouseLocation
-            // The status item's own click is the toggle. Closing here too would
-            // race the button's action, which then reopens what it just closed.
-            if let window = self.anchor?.window,
-               window.frame.contains(pointer) { return }
+            // The status item's own click is the toggle. Closing here too races
+            // the button's action, which then reopens what it just closed.
+            if let window = self.anchor?.window, window.frame.contains(pointer) { return }
             // A global monitor is meant to see only other applications, but the
-            // first click into an inactive accessory app reaches it as well, so
-            // it arrives before the control under the cursor gets it and closes
-            // the panel out from under the click. Outside is decided by where
-            // the pointer is, not by which monitor saw the event.
+            // first click into an inactive accessory app reaches it too, ahead
+            // of the control under the cursor. Decide outside from where the
+            // pointer is, not from which monitor saw the event.
             if self.frame.contains(pointer) { return }
             self.close()
         }
+        // The global monitor sees only other applications. A click in another of
+        // the app's own windows (its Settings window, say) closes the panel too, as
+        // the system's own panels close on any click elsewhere. Menu tracking never
+        // reaches a local monitor, so choosing from a pop-up in the panel is safe.
+        localClickMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]
+        ) { [weak self] event in
+            guard let self, self.isVisible, self.attachedSheet == nil,
+                  let window = event.window, window !== self,
+                  window !== self.anchor?.window,
+                  self.shouldCloseOnOutsideClick() else { return event }
+            self.close()
+            return event
+        }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            // Escape closes the panel, but a sheet on it, or another of the
-            // app's windows, gets its own Escape: the sheet cancels.
+            // Escape closes the panel; a sheet on it, or another of the app's
+            // windows, gets its own Escape.
             guard event.keyCode == 53, let self, self.isVisible, self.attachedSheet == nil else { return event }
             if let window = event.window, window !== self { return event }
             self.close()
@@ -180,14 +140,17 @@ final class MenuBarPanel: NSPanel {
 
     private func stopMonitoring() {
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        if let localClickMonitor { NSEvent.removeMonitor(localClickMonitor) }
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         clickMonitor = nil
+        localClickMonitor = nil
         keyMonitor = nil
     }
 
-    // A borderless panel refuses key status by default, which would leave the
-    // SwiftUI content unable to take the Escape key or drive its controls.
+    // A borderless panel refuses key status by default, which leaves the
+    // SwiftUI content unable to take Escape or drive its controls.
     override var canBecomeKey: Bool { true }
 
-    deinit { stopMonitoring() }
+    // Isolated: the monitors are main actor state (see below).
+    isolated deinit { stopMonitoring() }
 }

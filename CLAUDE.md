@@ -5,23 +5,27 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Build & Run
 
 ```bash
-bash build.sh          # arm64 release build, signs, installs to /Applications/Imperator EQ.app
+make install           # arm64 release build, signs, installs to /Applications/Imperator EQ.app and opens it
+make build             # the same build into build/Imperator EQ.app, nothing installed
 swift build            # Debug build only (no app bundle)
 open "/Applications/Imperator EQ.app"
 "/Applications/Imperator EQ.app/Contents/MacOS/ImperatorEQ" --about-check   # brandbook gate
 open -n -a "Imperator EQ" --args --engine-check --report /tmp/engine-check.json   # audio path gate
 ```
 
-Releases follow the steps in README's Release section: tag `vx.y.z` (a fourth part, `x.y.z.w`, is fine: `UpdateChecker.isNewer` compares every part), title `Imperator EQ x.y.z`,
-asset `Imperator-EQ-x.y.z.zip`, and `CFBundleVersion` equal to the commit count including the
-release commit.
+Releases are `make release VERSION=x.y.z` from the shared `imperator.mk`, as in every Imperator
+app (README's Release section): tag `vx.y.z` (a fourth part, `x.y.z.w`, is fine:
+`UpdateChecker.isNewer` compares every part), title `Imperator EQ x.y.z`, asset
+`Imperator-EQ-x.y.z.zip`, and `CFBundleVersion` equal to the commit count including the release
+commit. The release notes are `release-notes.md`, rewritten for each release. `imperator.mk` is
+generated from the brandbook template: change it there, not here.
 
-`build.sh` runs `swift build -c release --arch arm64`, assembles the .app bundle (copies Info.plist and AppIcon.icns), codesigns, and copies to /Applications. The codesign step is mandatory: without it Gatekeeper blocks the app.
+The Makefile's `build` runs `swift build -c release --arch arm64`, assembles the .app bundle (copies Info.plist and AppIcon.icns) and codesigns it; `install` copies it to /Applications and opens it. The codesign step is mandatory: without it Gatekeeper blocks the app.
 
-Two things in `build.sh` are load-bearing and must not be simplified away:
+Two things in the build are load-bearing and must not be simplified away:
 
-- **SDK stamp.** `-Xlinker -platform_version -Xlinker macos -Xlinker 27.0 -Xlinker <sdk>` stamps `LC_BUILD_VERSION` with the current SDK and a deployment target of macOS 27.0 (macOS 14.2 added Core Audio process taps, but the app supports macOS 27 and later on Apple silicon only). AppKit picks which generation of a control to draw from that `sdk` field, and SwiftPM otherwise stamps it with the deployment target. Verify with `otool -l <binary> | awk '/LC_BUILD_VERSION/,/^$/'`: it must read `minos 27.0` and the current `sdk`. `MIN_MACOS` in build.sh and `platforms:` in Package.swift must stay equal.
-- **Stable signing identity.** The app signs with `Imperator Dev`, not ad-hoc. An ad-hoc designated requirement is the cdhash, which changes every build, so macOS treats each update as a new app and drops its TCC grants. This app needs the System Audio Recording grant (see below), so ad-hoc would mean re-granting on every update. Override with `IMPERATOR_SIGN_IDENTITY`.
+- **SDK stamp.** `-Xlinker -platform_version -Xlinker macos -Xlinker 27.3 -Xlinker <sdk>` stamps `LC_BUILD_VERSION` with the current SDK and a deployment target of macOS 27.3, the minimum of every Imperator app (macOS 14.2 added Core Audio process taps; the app runs on Apple silicon only). AppKit picks which generation of a control to draw from that `sdk` field, and SwiftPM otherwise stamps it with the deployment target. Verify with `otool -l <binary> | awk '/LC_BUILD_VERSION/,/^$/'`: it must read `minos 27.3` and the current `sdk`. `MIN_MACOS` in the Makefile, `platforms:` in Package.swift and `LSMinimumSystemVersion` in Info.plist must stay equal; the build stops when they differ.
+- **Stable signing identity.** The app signs with `Imperator Dev`, not ad-hoc. An ad-hoc designated requirement is the cdhash, which changes every build, so macOS treats each update as a new app and drops its TCC grants. This app needs the System Audio Recording grant (see below), so ad-hoc would mean re-granting on every update. Override with `CODESIGN_IDENTITY=...`.
 
 There are no tests and no linter configured. Three gates are built into the binary (the third, `--tone-check`, is described under Key Files):
 
@@ -69,14 +73,18 @@ Measured with `--engine-check` on the built-in speakers: flat EQ is exactly unit
 - **KnobView.swift**: The CONTROLS knobs. Vertical drag (10 pt a step, Shift 4x finer), Option-click or double-click resets to 0, bipolar ranges draw from 12 o'clock. One tick per step the knob can stop on (21 for -10...10, 11 for 0...10), the long ones every fifth. The dot is `.secondary`, the slider thumbs' grey, because brand red alone is too dim on the panel
 - **EQStore.swift**: `@MainActor ObservableObject` with all UI state (`bands`, `balance`, `controls`, `isEnabled`, `presets`). Persists to `state.json`/`presets.json` in Application Support. Auto-saves via Combine debounce (1s)
 - **AppDelegate.swift**: Status bar item, the `MenuBarPanel` (340pt wide), Combine bindings from EQStore → AudioEngine. It owns no click or key monitors: the panel does
-- **PopoverContentView.swift**: Main SwiftUI layout: header, the ACTIVATE row (the on/off switch, on its own row under the header and outside the part that fades), output devices, EQ bands, CONTROLS (knobs and an unlabelled balance slider), the Stereo/Mono row (`PanelButton`), presets, the preset list (positioned rows in a ZStack, not a List: the dragged row lifts and the others slide, via `DragGesture` and `EQStore.reorderUserPresets`, with the `DragGrip` copied from imperator-menu-bar-folders; built-in rows are not draggable; five rows tall at most, the count of the built-in presets, and a `ScrollView` past that, with the drag coordinate space inside it so a drag keeps working when the list is scrolled), the update bar (Update preset, New preset and Reset preset, `EQStore.revertToActivePreset`, shown with PRESETS closed when the active user preset differs from the sound, `EQStore.differs`; a Reset counts, and keeps the preset active), footer, and the pieces the sections share (`SectionTitle`, `ResetButton` for EQUALIZER and CONTROLS, `CollapsibleHeader`, `ActiveDot`, `.brandSwitch()`, `.hoverDimmed()`, `.listRow`). No scroll view and no height cap: `.fixedSize(horizontal: false, vertical: true)` makes the panel exactly as tall as its content, so expanding a section grows the window. With the switch off, everything between the ACTIVATE row and the footer fades as one (`offOpacity`, 0.3) and stays usable; no section dims itself. The old `.imperatorPopoverResize` notification, which guessed the extra height from preset and device counts, is gone
+- **PopoverContentView.swift**: Main SwiftUI layout, every band 16pt at the sides and 12pt above and below (brandbook 4.1): header (the glyph pulled out by its measured 0.5pt margin, 9.1), the ACTIVATE row (the on/off switch, on its own row under the header and outside the part that fades; the row held to 16pt, 7.2), then the body: output devices, EQ bands, CONTROLS (knobs and an unlabelled balance slider), the Stereo/Mono row (the book's `SegmentRow` and `SegmentButton`, 7.20), PRESETS, and the update bar (Update preset, New preset and Reset preset as equal filled buttons, `PresetBarButton`: brand red for Update, the grey of an unselected choice for the others; `EQStore.revertToActivePreset`; shown with PRESETS closed when the active user preset differs from the sound, `EQStore.differs`; a Reset counts, and keeps the preset active). Then the UPDATES accordion and the footer (Open at Login at the left, About and Quit at the right, 9.2). Shared pieces: `SectionTitle`, `ResetButton` for EQUALIZER and CONTROLS, `CollapsibleHeader`, `ActiveDot` (the 13pt radio mark of a preset row, 7.5), `.brandSwitch()`, `.listRow`. No scroll view and no height cap: `.fixedSize(horizontal: false, vertical: true)` makes the panel exactly as tall as its content, so expanding a section grows the window. With the switch off, everything between the ACTIVATE row and the footer fades as one (`offOpacity`, 0.3) and stays usable; no section dims itself
+- **PresetManagerView.swift**: PRESETS: your own presets at the top (Goran, 2026-12-20), which reorder with Apple's own drag to reorder (`.reorderable()` on their `ForEach`, `.reorderContainer(for: EQPreset.self)` on the stack, brandbook 7.18) and `EQStore.reorderUserPresets`, then the built-in ones, which are not reorderable and stay below them. The view draws your own first and the built-in ones after them, each in the order `presets.json` holds them: `savePreset` puts a new preset first, so it lands at the top of the list, and `reorderUserPresets` deals yours back into their own slots and never moves a built-in one. Five rows tall at most, the count of the built-in presets, and a `ScrollView` past that. Rows (`PresetRowView`) follow 7.5: grip, radio mark and a 13pt name at the left, and on your own presets the Update pill, pencil and trash at the right, always shown. Move Up and Move Down for VoiceOver
+- **OutputDeviceView.swift**: OUTPUT DEVICE: one row per output, the chosen one marked by the switch at its right (7.5, the second kind of row); the row is the control and the switch takes no click
+- **LaunchAtLogin.swift**: the one Open at Login value (brandbook 7.2), read from macOS whenever the panel opens, and the footer's `LaunchAtLoginToggle`
+- **PressedButtonStyle.swift**, **SegmentButton.swift**, **ActionButton.swift**: the book's plain button (opacity 0.7 only while pressed, 7.1), choice buttons (7.20) and grey filled button. No hover state anywhere in the app
 - **MenuBarPanel.swift**: The menu bar surface, drawn by the app instead of by `NSPopover`. See the section below before changing any number in it
-- **PanelIcons.swift**: plus, check and reset, stroked on a 24-unit grid as template images
+- **PanelIcons.swift**: plus, check and reset, stroked on a 24-unit grid as template images. Reset is a circle of 315 degrees, a short tail along its tangent and a right-angle arrowhead that flanks the tail, so no arm touches the circle
 - **StatusItemIcon.swift**: The app glyph (nine drawn bars), shared by the menu bar item (18pt) and the panel header (16pt)
 - **Theme.swift**: `AppColors` enum with brand colors per Imperator brandbook
 - **AboutPanel.swift**: Brandbook 10 About panel. `makePanel()` is split out of `show()` so the gate measures the real window. The SwiftUI view must carry a width but **no height**: an explicit height makes the content report its overflow and the window grows to match (292pt instead of 260pt)
 - **AboutCheck.swift**: `--about-check`, the brandbook gate for that panel
-- **UpdateChecker.swift**: the app-update check, ported unchanged from Imperator DockFolders but for its three constants (repo slug, app name, User-Agent name). Once a day it reads `releases/latest` for this repo and compares the tag numerically with `CFBundleShortVersionString`; a newer one shows as `AppUpdateRow` above the footer and as one local notification per version (`notifiedUpdateVersion`), both opening only `https://github.com` pages. `UpdatesAccordion`, the last band above the footer divider and outside the part that fades, follows brandbook 7.4 for an app with no settings window: an UPDATES header, collapsed, brand red while an update waits, **no animation** (the panel resizes its window at once, so an animated reveal leaves it open around a gap), and it opens itself once per launch the first time an update appears. Inside are the switch (`checkForUpdates`, on by default) and a status line with Download (when there is an update) and Check Now. Started from `applicationDidFinishLaunching`, so the `--*-check` gates, which exit in `main.swift` first, make no request. "Update" here means a new app release; the preset Update pill and the Update/New/Reset preset bar are a different thing
+- **UpdateChecker.swift**: the app-update check, ported unchanged from Imperator DockFolders but for its three constants (repo slug, app name, User-Agent name). Once a day it reads `releases/latest` for this repo and compares the tag numerically with `CFBundleShortVersionString`; a newer one opens the UPDATES accordion and shows one local notification per version (`notifiedUpdateVersion`), both opening only `https://github.com` pages. `UpdatesAccordion`, the last band above the footer divider and outside the part that fades, follows brandbook 7.4 for an app with no settings window: an UPDATES header, collapsed, `.secondary` whatever the status, **no animation** (the panel resizes its window at once, so an animated reveal leaves it open around a gap), and it opens itself once per launch the first time an update appears. Inside are the switch (`checkForUpdates`, on by default) and a status line with Download (when there is an update) and Check Now. Started from `applicationDidFinishLaunching`, so the `--*-check` gates, which exit in `main.swift` first, make no request. "Update" here means a new app release; the preset Update pill and the Update/New/Reset preset bar are a different thing
 
 ### CONTROLS knobs
 
@@ -131,23 +139,16 @@ Colors and UI must follow the Imperator Apps BrandBook (separate repo). Key rule
 - `UserDefaults.standard.set(0, forKey: "AppleAccentColor")` at launch
 - Toggle: `.switch` style, scale 0.55, tint `AppColors.brand`, `.labelsHidden()`, and **no** `.frame`. Brandbook 7.2: the switch is 54x24pt on macOS 27 and `scaleEffect(0.55)` gives 29.7x13.2, so a 36x20 frame is invisible padding that reads as a size guarantee it does not give. The layout frame stays 54pt wide after scaling, so a switch scaled from its centre draws 12pt inside its row's edge: at the right end of a row it scales from its trailing edge, `.brandSwitch(anchor: .trailing)` (the ACTIVATE row's switch, measured flush with the 16pt content edge)
 - **Cursor: the system default everywhere.** No `.cursor(...)`, no `NSCursor` push or pop, no pointing hand, on links included. Goran's rule, and it overrides anything the brandbook says about pointer cursors
-- Text on the panel is `.primary` or `.secondary`. Brand red measures 1.73:1 on the panel background and a resting `HoverButton` (45% opacity) 3.35:1, both under the 4.5:1 caption text needs, so neither carries text that has to be read. The one exception is white on a brand red fill, 7.96:1: the selected Stereo/Mono half, the in-row Update pill and Update preset in the update bar
+- Text on the panel is `.primary` or `.secondary`, never `.tertiary` at 10pt. Brand red measures 1.73:1 on the panel background, under the 4.5:1 caption text needs, so it carries no text that has to be read. The one exception is white on a brand red fill, 7.96:1: the chosen Stereo/Mono segment, the in-row Update pill and Update preset in the update bar
+- **No hover state.** Nothing changes under the pointer: rows, buttons, knobs, the About link (brandbook 7.1 and 7.5)
 
 ## The menu bar panel
 
 `MenuBarPanel` draws the menu bar surface itself. Do not put `NSPopover` back, and do not
 round any of the numbers in that file: each one was measured against what macOS 27 draws.
 
-- **`cornerRadius = 18.25`, which *draws* 17.50pt.** The target is Control Centre's Wi-Fi
-  panel on macOS 27: captured with `screencapture -o -l` and fitted on its bottom corner it
-  measures 35.0 device pixels, 17.50pt, rms 0.38, at 309 x 290 drawn points. The constant sits
-  higher than the target because `NSVisualEffectView` blends its edge and draws about 0.75pt
-  tighter than the radius it is given. Measured both ways on this app's own panel: at 17.5 it
-  drew 16.75, at 18.25 it draws 17.50.
-- **Circular, not `.continuous`.** The Wi-Fi panel fits a circle at n=2.2.
-- **A window corner, not a popover one.** A plain titled window measures 17.25 by the same
-  method. `NSPopover` draws 26.25pt from a binary stamped `sdk 27.0` and 9.5pt from one
-  stamped `sdk 14.0`, and exposes no radius to set.
+- **The book's class, as it is.** `MenuBarPanel` is brandbook 6.1's class copied whole: 16.75pt `.continuous`, the corner of macOS 27.3's own menu bar panels, its top edge on the menu bar's bottom edge (the status item window's `frame.minY`), a local click monitor that closes it on a click in the app's own windows, and an `isolated deinit`. A change to it belongs in the book first.
+- **Opened active and key.** `showPanel` reads Open at Login again, shows the panel, then `NSApp.activate(ignoringOtherApps: true)` and `panel.makeKey()`. Never `NSApp.activate()`: macOS turns that request down on a click on the icon, and the panel hides before it is drawn (brandbook 6.1).
 - **No arrow and no animation.** macOS 27 puts its own menu bar panels up and takes them down
   instantly, and Control Centre's Wi-Fi panel is a plain rounded rectangle with no arrow.
 - **`isFloatingPanel` before `level`.** Setting `isFloatingPanel` resets the level to floating (3), under the Dock and the menu bar, so it goes first and `.popUpMenu` (101) after it.
@@ -160,9 +161,7 @@ round any of the numbers in that file: each one was measured against what macOS 
 - The surface is `NSVisualEffectView` with `.popover` material and `.behindWindow` blending.
   The SwiftUI content lays `AppColors.popoverBackground` over it.
 
-To re-measure: build, install, open the panel, capture the real window with
-`screencapture -x -o -l <window id>` and fit the corner profile against a circle. Do not
-measure a render.
+The measurements behind the corner and the top edge are in the brandbook (6.1 and 13).
 
 ## Conventions
 

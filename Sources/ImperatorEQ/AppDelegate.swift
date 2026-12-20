@@ -95,8 +95,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showPanel() {
         guard let button = statusItem.button else { return }
         audioEngine.panelOpened()
+        LaunchAtLogin.shared.refresh()
         panel.show(from: button)
+        // Active and key, or AppKit draws the switches in their inactive grey and
+        // Escape goes to the app in front. Never NSApp.activate() here: macOS turns
+        // that request down on a click on the icon, and the panel hides (brandbook 6.1).
         NSApp.activate(ignoringOtherApps: true)
+        panel.makeKey()
     }
 
     private func closePanel() {

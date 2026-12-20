@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Two columns of three dots, at the left of a row you
-/// can drag to reorder. The same grip imperator-menu-bar-folders and
-/// imperator-dock-folder draw, and the same reordering: see `PresetManagerView`.
+/// can drag to reorder (`PresetManagerView`). The same grip
+/// imperator-menu-bar-folders and imperator-dock-folder draw.
 ///
 /// The sizes are half-points, not a fraction like 3.33pt or 1.67pt. A fraction falls between device pixels, and each
 /// dot rounds by where it happens to land, so they come out visibly unequal.
@@ -20,8 +20,6 @@ struct DragGrip: View {
 
     /// Two dots and the gap between them.
     static let width: CGFloat = dot * 2 + columnGap
-    /// Three dot rows and the two gaps between them.
-    static let height: CGFloat = dot * 3 + rowGap * 2
 
     var body: some View {
         VStack(spacing: Self.rowGap) {
