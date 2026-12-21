@@ -13,6 +13,10 @@ import AppKit
 /// image, so AppKit tints it for the menu bar and for the header's foreground
 /// style. `nonisolated`, because AppKit may call an image's drawing handler on
 /// whatever thread draws it, where a main-actor handler would trap.
+///
+/// Drawn rather than an SF Symbol: this is the app's own mark, in the menu bar and the
+/// panel header, and it has to read as this app at a glance (brandbook 8.1). The nearest
+/// symbol, `slider.vertical.3`, would make it look like any settings icon (D-88, Goran 2026-12-21).
 nonisolated enum StatusItemIcon {
     /// Each bar: x, then the bottom and top of the stroke, in 24-unit
     /// coordinates measured from the top of the glyph.

@@ -171,11 +171,11 @@ struct PopoverContentView: View {
     private var updatePresetBanner: some View {
         if !store.presetsExpanded, let preset = store.activePreset, !preset.isDefault, store.differs(from: preset) {
             HStack(spacing: 6) {
-                PresetBarButton(title: "Update preset", isPrimary: true, icon: Image(nsImage: PanelIcons.check)) {
+                PresetBarButton(title: "Update preset", isPrimary: true, icon: Image(systemName: "checkmark")) {
                     store.updatePreset(preset)
                 }
                 .help("Save the current sound into \(preset.name)")
-                PresetBarButton(title: "New preset", icon: Image(nsImage: PanelIcons.plus)) {
+                PresetBarButton(title: "New preset", icon: Image(systemName: "plus")) {
                     showNewPresetSheet = true
                 }
                 .help("Save the current sound as a new preset")

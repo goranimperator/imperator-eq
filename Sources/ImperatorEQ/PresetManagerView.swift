@@ -31,9 +31,9 @@ struct PresetManagerView: View {
                         Spacer()
                         Button(action: { showSaveSheet = true }) {
                             HStack(spacing: 4) {
-                                Image(nsImage: PanelIcons.plus)
-                                    .renderingMode(.template)
+                                Image(systemName: "plus")
                                     .resizable()
+                                    .scaledToFit()
                                     .frame(width: 10, height: 10)
                                 Text("Save current as new preset")
                             }

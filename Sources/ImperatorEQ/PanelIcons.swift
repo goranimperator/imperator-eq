@@ -1,21 +1,12 @@
 import AppKit
 
-/// The three small icons of the panel: plus, check and reset. Drawn here as
-/// strokes on a 24-unit grid with round caps and joins, so they match the menu
-/// bar glyph (`StatusItemIcon`) and need no icon set or third-party notice.
-/// Template images, so they take the colour of the text next to them.
-/// `nonisolated` for the reason `StatusItemIcon` gives.
+/// The house reset icon (brandbook 7.21), the one icon of the panel drawn here.
+/// Drawn rather than an SF Symbol: `arrow.counterclockwise` sets its arrowhead on the
+/// circle, and the book draws its own (D-88). Plus and check are Apple's `plus` and
+/// `checkmark`. Strokes on a 24-unit grid with round caps and joins, as a template
+/// image, so it takes the colour of the text next to it. `nonisolated` for the reason
+/// `StatusItemIcon` gives.
 nonisolated enum PanelIcons {
-    static let plus = make { path in
-        path.move(to: NSPoint(x: 5, y: 12)); path.line(to: NSPoint(x: 19, y: 12))
-        path.move(to: NSPoint(x: 12, y: 5)); path.line(to: NSPoint(x: 12, y: 19))
-    }
-
-    static let check = make { path in
-        path.move(to: NSPoint(x: 4.5, y: 12.5))
-        path.line(to: NSPoint(x: 9.5, y: 7.5))
-        path.line(to: NSPoint(x: 19.5, y: 17.5))
-    }
 
     /// A circle that runs counter-clockwise from 9 o'clock almost all the way round,
     /// a short straight tail along its tangent, and a right-angle arrowhead whose two
