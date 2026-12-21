@@ -88,7 +88,7 @@ struct PopoverContentView: View {
         HStack {
             SectionTitle("ACTIVATE")
             Spacer()
-            Toggle("", isOn: $store.isEnabled)
+            Toggle("Activate", isOn: $store.isEnabled)
                 .brandSwitch(anchor: .trailing)
         }
         // The switch keeps a 24pt layout height; the row is held to 16 (7.2).
@@ -333,7 +333,7 @@ struct UpdatesAccordion: View {
                 Text("Check for updates")
                     .font(.caption)
                 Spacer()
-                Toggle("", isOn: $checkForUpdates)
+                Toggle("Check for updates", isOn: $checkForUpdates)
                     .brandSwitch(anchor: .trailing)
                     .onChange(of: checkForUpdates) { _, on in
                         if on { UpdateChecker.shared.checkIfDue() }
@@ -418,7 +418,7 @@ private struct BarFillStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(isPrimary ? Color.white : Color.primary)
             .opacity(isPrimary && configuration.isPressed ? 0.7 : 1.0)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(fill))
+            .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(fill) }
             .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }

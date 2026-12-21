@@ -247,6 +247,6 @@ enum EngineCheck {
     private static func write(_ report: [String: Any], to path: String) {
         guard let data = try? JSONSerialization.data(withJSONObject: report,
                                                      options: [.prettyPrinted, .sortedKeys]) else { return }
-        try? data.write(to: URL(fileURLWithPath: path))
+        try? data.write(to: URL(filePath: path, directoryHint: .checkFileSystem))
     }
 }

@@ -75,6 +75,10 @@ struct PresetManagerView: View {
                             }
                         }
                     }
+                    // A scroll during a drag moves every place a row can land in (book 7.18).
+                    .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in
+                        rowFrames.scrollOffset = y
+                    }
                     .frame(height: min(listHeight, maxListHeight))
                     // Brandbook 7.5: the list reaches 8pt back out of the band, so each
                     // row's own 8pt of padding puts its content on the 16pt edge.
@@ -177,7 +181,8 @@ struct PresetNameSheet: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 TextField("Preset name", text: $name)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.bordered)
+                    .textInputBorderShape(.roundedRectangle)
                     .frame(width: 200)
 
                 if nameIsDuplicate {
@@ -257,7 +262,7 @@ struct PresetRowView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(AppColors.brand))
+                            .background { Capsule().fill(AppColors.brand) }
                             .contentShape(Capsule())
                     }
                     .buttonStyle(PressedButtonStyle())

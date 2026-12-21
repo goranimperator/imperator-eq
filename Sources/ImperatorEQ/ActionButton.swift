@@ -23,10 +23,8 @@ private struct GreyFillStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(Color.primary)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.white.opacity(configuration.isPressed ? 0.20 : 0.10))
-            )
+            .background { RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.white.opacity(configuration.isPressed ? 0.20 : 0.10)) }
             .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }

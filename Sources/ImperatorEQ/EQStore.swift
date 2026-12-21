@@ -150,10 +150,10 @@ final class EQStore: ObservableObject {
         bands = Self.defaultFrequencies.map { EQBand(frequency: $0) }
 
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let appDir = appSupport.appendingPathComponent("ImperatorEQ")
+        let appDir = appSupport.appending(path: "ImperatorEQ", directoryHint: .checkFileSystem)
         try? FileManager.default.createDirectory(at: appDir, withIntermediateDirectories: true)
-        presetsURL = appDir.appendingPathComponent("presets.json")
-        stateURL = appDir.appendingPathComponent("state.json")
+        presetsURL = appDir.appending(path: "presets.json", directoryHint: .checkFileSystem)
+        stateURL = appDir.appending(path: "state.json", directoryHint: .checkFileSystem)
 
         loadPresets()
         ensureDefaultPresets()

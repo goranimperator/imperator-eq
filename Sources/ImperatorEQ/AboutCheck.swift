@@ -97,7 +97,7 @@ enum AboutCheck {
 
         let url = AboutView.websiteURL
         expect(url.scheme == "https", "the website link is not https: \(url)")
-        expect(url.host?.hasSuffix("goranimperator.com") == true,
+        expect(url.host(percentEncoded: false)?.hasSuffix("goranimperator.com") == true,
                "the website link does not point at goranimperator.com: \(url)")
 
         panel.close()

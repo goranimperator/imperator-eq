@@ -45,7 +45,7 @@ struct DeviceRowView: View {
                 .font(.system(size: 13))
                 .lineLimit(1)
             Spacer(minLength: 8)
-            Toggle("", isOn: .constant(isActive))
+            Toggle(name, isOn: .constant(isActive))
                 .brandSwitch(anchor: .trailing)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)

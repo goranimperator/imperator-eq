@@ -40,7 +40,7 @@ private struct SegmentStyle: ButtonStyle {
             : Color.white.opacity(configuration.isPressed ? 0.20 : 0.10)
         configuration.label
             .foregroundStyle(selected ? Color.white : Color.primary)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(fill))
+            .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(fill) }
             .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }
