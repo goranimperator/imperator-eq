@@ -9,4 +9,4 @@ Your settings and presets are unchanged.
 
 Requires macOS 27.3 or later on Apple silicon.
 
-The app is signed with a self-signed certificate and is not notarized, so Gatekeeper blocks the first launch. To open it, right-click the app and choose Open, or run `xattr -dr com.apple.quarantine "/Applications/Imperator EQ.app"`.
+The app is signed with a self-signed certificate and is not notarized, so Gatekeeper blocks the first launch. To open it, run `xattr -dr com.apple.quarantine "/Applications/Imperator EQ.app"`. Or open the app once, choose Done, and then choose Open Anyway in System Settings > Privacy & Security.
